@@ -82,6 +82,7 @@
       <button id="cSave">保存订单直接费用</button>
       <button id="cLoad" class="secondary">查询该单费用</button>
       <button id="cProfit" class="secondary">计算订单贡献利润</button>
+      <button id="cNote" class="secondary">打开无价送货单</button>
       <div id="cMsg" class="msg"></div>
       <div id="cProfitBox" class="muted"></div>
       <table>
@@ -292,6 +293,10 @@
       document.getElementById('cProfitBox').textContent = line;
       msg('cMsg', '利润测算完成（订单贡献利润，不是企业最终净利润）', 'ok');
     } catch (e) { msg('cMsg', '测算失败：' + e.message, 'err'); }
+  };
+  document.getElementById('cNote').onclick = function () {
+    var n = text('cOrder');
+    if (n) window.open('/jshERP-boot/haoyida-delivery-note.html?number=' + encodeURIComponent(n), '_blank', 'noopener');
   };
   document.getElementById('oLoad').onclick = async function () {
     try { await loadOpex(); msg('oMsg', '已刷新期间费用列表与汇总', 'ok'); }

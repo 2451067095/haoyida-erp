@@ -214,6 +214,10 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 多公司现状评估：36表31有tenant_id、0有company_id，jsh_tenant是许可记录；
   A同tenant加company_id/B每家一个tenant再建集团层/C独立实例三案对比，
   推荐先业务确认再选择；**未实现、未改数据模型**。
+- 无价送货单 v0.1：原生 `bill_print_flag=0`、`bill_print_url`空、无pro_url，未启用原生三联。
+  新增只读 `/haoyida/delivery-note/data` 与独立 `haoyida-delivery-note.html`，
+  SQL不查价格/金额/优惠/欠款/税等列；Playwright验证3联、无敏感词、A4 PDF3页、无console error；
+  未做针式实机、带价联、Logo、明细分页或打印审计。详见[无价送货单-v0.1.md](无价送货单-v0.1.md)。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
   2026-12区间实测：客户58净销售额1048/成本132/毛利916，客户59净600/成本360/直接费37/
   贡献203，全客户合计净1648/成本492/毛利1156/贡献1119；加日期过滤无数据返回空。

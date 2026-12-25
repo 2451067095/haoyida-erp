@@ -50,6 +50,18 @@ def assert_unauthenticated(path, method="GET", body=None):
         raise AssertionError("%s %s accepted an unauthenticated request" % (method, path))
 
 
+def collect_keys(value):
+    keys = set()
+    if isinstance(value, dict):
+        for key, child in value.items():
+            keys.add(key)
+            keys.update(collect_keys(child))
+    elif isinstance(value, list):
+        for child in value:
+            keys.update(collect_keys(child))
+    return keys
+
+
 def main():
     user = os.environ["HAOYIDA_USER"]
     password = os.environ["HAOYIDA_PASSWORD"]
@@ -74,6 +86,7 @@ def main():
         "/haoyida/order-cost/list?salesOutNumber=XSCK00000000687",
         "/haoyida/operating-expense/list",
         "/haoyida/operating-expense/summary",
+        "/haoyida/delivery-note/data?number=XSCK00000000680",
     ]
     for protected_path in protected_gets:
         assert_unauthenticated(protected_path)
@@ -133,6 +146,12 @@ def main():
     opex = call("/haoyida/operating-expense/summary?beginDate=2026-12-01&endDate=2026-12-31", token=token)
     assert opex["code"] == 200 and "totalAmount" in opex["data"], opex
     assert opex["data"]["finalNetProfit"] is False, opex
+    note = call("/haoyida/delivery-note/data?number=XSCK00000000680", token=token)
+    assert note["code"] == 200 and note["data"]["containsPrice"] is False, note
+    assert note["data"]["printCopies"] == 3 and len(note["data"]["items"]) >= 1, note
+    forbidden_note_keys = {"unitPrice", "allPrice", "price", "discount", "discountMoney",
+                           "discountLastMoney", "amount", "debt", "taxMoney", "taxLastMoney"}
+    assert not (collect_keys(note["data"]) & forbidden_note_keys), "delivery note leaked price keys"
 
     print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK profitSummary=OK" % (
         session_user["loginName"], session_user["username"],

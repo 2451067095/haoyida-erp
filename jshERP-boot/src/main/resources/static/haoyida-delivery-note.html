@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>耗易达 · 销售送货单（无价三联）</title>
+  <style>
+    :root { font-family: "Microsoft YaHei", "SimSun", system-ui, sans-serif; color: #17212b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9eef3; }
+    .toolbar { position: sticky; top: 0; z-index: 10; background: #194f7c; color: #fff; padding: 10px 20px; display: flex; gap: 12px; align-items: center; }
+    .toolbar button { background: #fff; color: #194f7c; border: 0; border-radius: 4px; padding: 7px 14px; cursor: pointer; font-weight: 600; }
+    .toolbar .hint { font-size: 13px; opacity: .9; }
+    #message { max-width: 190mm; margin: 16px auto; padding: 12px 16px; background: #fff3cd; border: 1px solid #e4c76c; border-radius: 4px; }
+    #sheets { padding: 0 0 20px; }
+    .sheet { width: 190mm; min-height: 112mm; margin: 16px auto; padding: 7mm 8mm; background: #fff; border: 1px solid #9eadbb; box-shadow: 0 2px 8px rgba(0,0,0,.12); position: relative; }
+    .copy-mark { position: absolute; right: 7mm; top: 5mm; border: 1px solid #526271; border-radius: 3px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+    .company { text-align: center; margin: 0 54px 2mm; }
+    .company h1 { font-size: 19px; margin: 0 0 1.5mm; letter-spacing: .5px; }
+    .company .contact { font-size: 11px; color: #4e5d6a; }
+    .doc-title { text-align: center; font-size: 18px; font-weight: 700; margin: 0 0 3mm; letter-spacing: 2px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; column-gap: 9mm; row-gap: 1mm; font-size: 12px; margin-bottom: 2.5mm; }
+    .meta span { display: inline-block; min-width: 23mm; color: #596875; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; table-layout: fixed; }
+    th, td { border: 1px solid #4e5d6a; padding: 2mm 1.5mm; word-break: break-word; vertical-align: top; }
+    th { background: #eef3f7; text-align: center; font-weight: 600; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    td.center, th.center { text-align: center; }
+    .summary { display: flex; justify-content: space-between; border-top: 1px solid #4e5d6a; border-bottom: 1px solid #4e5d6a; margin-top: -1px; padding: 2mm 1.5mm; font-size: 12px; }
+    .remark { font-size: 11.5px; margin-top: 2mm; min-height: 9mm; }
+    .sign { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5mm; font-size: 12px; margin-top: 3mm; }
+    .fineprint { font-size: 9.5px; color: #667785; margin-top: 2mm; }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: #fff; }
+      .toolbar, #message { display: none !important; }
+      #sheets { padding: 0; }
+      .sheet { width: auto; min-height: 0; margin: 0; padding: 12mm 13mm; border: 0; box-shadow: none; page-break-after: always; break-after: page; }
+      .sheet:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <strong>销售送货单（无价三联）</strong>
+    <button onclick="window.print()">打印三联（浏览器打印）</button>
+    <span class="hint">只读预览；不修改库存、应收或单据。实际针式纸张需现场试打。</span>
+  </div>
+  <div id="message">正在加载销售出库数据…</div>
+  <div id="sheets"></div>
+<script>
+(function () {
+  'use strict';
+  var API = '/jshERP-boot';
+  var labels = ['第一联 · 存根联', '第二联 · 客户联', '第三联 · 回单联'];
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function token() {
+    try {
+      var raw = window.localStorage.getItem('pro__Access-Token');
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.value ? parsed.value : null;
+    } catch (e) { return null; }
+  }
+  function numberParam() { return new URLSearchParams(window.location.search).get('number') || ''; }
+  async function load() {
+    var message = document.getElementById('message');
+    var number = numberParam();
+    if (!number) { message.textContent = '缺少销售出库单号，例如：?number=XSCK00000000680'; return; }
+    if (!token()) {
+      message.innerHTML = '尚未检测到华夏ERP登录会话。请先打开 <a href="/user/login">/user/login</a> 登录后，再重新打开本送货单。';
+      return;
+    }
+    var response = await fetch(API + '/haoyida/delivery-note/data?number=' + encodeURIComponent(number), {
+      headers: {'Accept': 'application/json', 'X-Access-Token': token()}
+    });
+    var text = await response.text();
+    var payload;
+    try { payload = JSON.parse(text); } catch (e) { throw new Error('HTTP ' + response.status + '：' + text.slice(0, 160)); }
+    if (payload.code !== 200 || !payload.data) throw new Error(payload.msg || ('业务码 ' + payload.code));
+    var d = payload.data;
+    var company = d.company || {};
+    var customer = d.customer || {};
+    var unitText = Object.keys(d.quantityByUnit || {}).map(function (unit) {
+      return d.quantityByUnit[unit] + (unit || '');
+    }).join('；') || '0';
+    var warehouses = Array.from(new Set((d.items || []).map(function (i) { return i.warehouseName; }).filter(Boolean))).join('、');
+    var contactParts = [company.companyContacts, company.companyTel, company.companyAddress].filter(Boolean).map(esc).join('　');
+    var rows = (d.items || []).map(function (item, index) {
+      var spec = [item.standard, item.model, item.color].filter(Boolean).join(' / ') || '—';
+      var code = item.barCode || item.sku || item.materialId || '';
+      return '<tr><td class="center">' + (index + 1) + '</td><td>' + esc(code) + '</td><td>' + esc(item.materialName || '') +
+        '</td><td>' + esc(spec) + '</td><td class="center">' + esc(item.unit || '') + '</td><td class="num">' +
+        esc(item.quantity) + '</td><td>' + esc(item.remark || '') + '</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="center">该销售出库没有商品明细</td></tr>';
+    document.getElementById('sheets').innerHTML = labels.map(function (label) {
+      return '<section class="sheet"><div class="copy-mark">' + esc(label) + '</div>' +
+        '<div class="company"><h1>' + esc(company.companyName || '公司名称未配置') + '</h1>' +
+        '<div class="contact">' + (contactParts || '公司联系方式未配置') + '</div></div>' +
+        '<div class="doc-title">销售送货单（无价联）</div>' +
+        '<div class="meta"><div><span>单据编号：</span>' + esc(d.number) + '</div><div><span>开单日期：</span>' + esc(d.operTime) + '</div>' +
+        '<div><span>客户：</span>' + esc(customer.customerName || '') + '</div><div><span>收货人：</span>' + esc(customer.contact || '—') + '</div>' +
+        '<div><span>联系电话：</span>' + esc(customer.phone || '—') + '</div><div><span>收货地址：</span>' + esc(customer.address || '—') + '</div>' +
+        '<div><span>仓库：</span>' + esc(warehouses || '—') + '</div><div><span>业务员：</span>' + esc(d.salesMan || '—') + '</div></div>' +
+        '<table><colgroup><col style="width:7%"><col style="width:15%"><col style="width:24%"><col style="width:21%"><col style="width:8%"><col style="width:10%"><col style="width:15%"></colgroup>' +
+        '<thead><tr><th>序号</th><th>商品编号</th><th>商品名称</th><th>规格型号</th><th>单位</th><th>数量</th><th>备注</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="summary"><span>合计数量：' + esc(unitText) + '</span><span>共 ' + esc(d.lineCount) + ' 行</span><span>开单人：' + esc(d.creatorName || '—') + '</span></div>' +
+        '<div class="remark">单据备注：' + esc(d.headerRemark || '—') + '</div>' +
+        '<div class="sign"><div>送货人：______________</div><div>客户签收：______________</div><div>签收日期：______________</div></div>' +
+        '<div class="fineprint">本联为无价送货联，仅用于送货核对；补打/预览不改变库存和账务。</div></section>';
+    }).join('');
+    message.hidden = true;
+  }
+  load().catch(function (e) { document.getElementById('message').textContent = '加载失败：' + e.message; });
+})();
+</script>
+</body>
+</html>

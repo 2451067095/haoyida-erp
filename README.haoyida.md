@@ -64,6 +64,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [按商品汇总销售毛利 v0.1（只读，不含订单直接费用）](docs/haoyida/商品毛利汇总-v0.1.md)
 - [企业经营期间费用登记 v0.1（手工，不与利润相减）](docs/haoyida/企业经营费用-v0.1.md)
 - [按仓库汇总销售毛利 v0.1（只读，不含直接费用）](docs/haoyida/仓库毛利汇总-v0.1.md)
+- [销售送货单无价三联预览 v0.1（浏览器打印，未实机验收）](docs/haoyida/无价送货单-v0.1.md)
 - [已关联销售订单的草稿出库不能改/删关联（缺陷与护栏）](docs/haoyida/出库关联订单修改防护-20261225.md)
 - [非管理员写入拒绝实测](docs/haoyida/非管理员权限实测-20261225.md)
 - [多级审批插件依赖核查](docs/haoyida/审批插件核查-20261225.md)
