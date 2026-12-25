@@ -211,6 +211,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   `a35d0ce244f1417053d63918ed9407a7ed60f780`，README已指向；仍非生产版。
 - 开发工作站保留一份已校验final8备份归档（不在公开仓库）：外层SHA256 f2572fd1...a013，
   内包sql.gz/runtime哈希均与manifest一致；未加密、非生产级异地灾备。
+- 多公司现状评估：36表31有tenant_id、0有company_id，jsh_tenant是许可记录；
+  A同tenant加company_id/B每家一个tenant再建集团层/C独立实例三案对比，
+  推荐先业务确认再选择；**未实现、未改数据模型**。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
   2026-12区间实测：客户58净销售额1048/成本132/毛利916，客户59净600/成本360/直接费37/
   贡献203，全客户合计净1648/成本492/毛利1156/贡献1119；加日期过滤无数据返回空。
