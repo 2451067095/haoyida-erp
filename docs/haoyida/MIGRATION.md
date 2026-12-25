@@ -218,6 +218,8 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   新增只读 `/haoyida/delivery-note/data` 与独立 `haoyida-delivery-note.html`，
   SQL不查价格/金额/优惠/欠款/税等列；Playwright验证3联、无敏感词、A4 PDF3页、无console error；
   未做针式实机、带价联、Logo、明细分页或打印审计。详见[无价送货单-v0.1.md](无价送货单-v0.1.md)。
+- 最新回归 final9：备份恢复 `RESTORE_OK tables=36`；材料9/9、扩展14/14、出库头/明细24/24、
+  订单直接费用3/3、期间费用3/3、jsh_log120/120；仍是同机恢复。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
   2026-12区间实测：客户58净销售额1048/成本132/毛利916，客户59净600/成本360/直接费37/
   贡献203，全客户合计净1648/成本492/毛利1156/贡献1119；加日期过滤无数据返回空。
