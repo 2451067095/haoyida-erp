@@ -4,8 +4,8 @@
 的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
 **Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
 公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
-开发预发布：[v0.1-dev-preview.4](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.4)（不是生产版）。
-上一版：[v0.1-dev-preview.3](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.3)。
+开发预发布：[v0.1-dev-preview.5](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.5)（不是生产版）。
+上一版：[v0.1-dev-preview.4](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.4)。
 先读：[当前状态总览](docs/haoyida/当前状态总览-20261225.md)（范围、证据、测试数据与上线阻断）。
 上线评审：[GO/NO-GO评审](docs/haoyida/上线评审-go-no-go-20261225.md) —— **当前 NO-GO，不是生产版**。
 
@@ -87,6 +87,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [开源发布记录（已公开发布）](docs/haoyida/开源发布准备-20261225.md)
 - [v0.1-dev-preview 发布说明（开发预览，不是生产版）](docs/haoyida/发布说明-v0.1-dev-preview.md)
 - [v0.1-dev-preview.4 发布说明（开发预览，不是生产版）](docs/haoyida/发布说明-v0.1-dev-preview.4.md)
+- [v0.1-dev-preview.5 发布说明（开发预览，不是生产版）](docs/haoyida/发布说明-v0.1-dev-preview.5.md)
 - [华夏ERP开发站部署模板](deploy/haoyida/README.md)
 
 ## 已知限制（上线前必须处理）
