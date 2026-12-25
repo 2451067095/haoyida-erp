@@ -87,8 +87,14 @@ def main():
     assert units["code"] == 200 and units["data"]["total"] >= 1, units
     prices = call("/haoyida/customer-price/list", token=token)
     credit = call("/haoyida/customer-term/credit-status?customerId=58", token=token)
+    profit = call("/haoyida/order-profit/calculate", {
+        "netSalesAmount": 500, "productCost": 400, "deliveryFee": 30, "otherDirectFee": 10,
+    }, token=token)
     assert prices["code"] == 200 and isinstance(prices["data"], list), prices
     assert credit["code"] == 200 and "outstanding" in credit["data"], credit
+    assert "openOrderAmount" in credit["data"], credit
+    assert profit["code"] == 200 and profit["data"]["contributionProfit"] == 60, profit
+    assert profit["data"]["finalNetProfit"] is False, profit
 
     print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK" % (
         session_user["loginName"], session_user["username"],
