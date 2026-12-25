@@ -7,6 +7,7 @@
 开发预发布：[v0.1-dev-preview.4](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.4)（不是生产版）。
 上一版：[v0.1-dev-preview.3](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.3)。
 先读：[当前状态总览](docs/haoyida/当前状态总览-20261225.md)（范围、证据、测试数据与上线阻断）。
+上线评审：[GO/NO-GO评审](docs/haoyida/上线评审-go-no-go-20261225.md) —— **当前 NO-GO，不是生产版**。
 
 ## 当前状态（2026-12-25）
 
