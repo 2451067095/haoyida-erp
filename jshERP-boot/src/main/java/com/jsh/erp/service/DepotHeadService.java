@@ -1261,7 +1261,7 @@ public class DepotHeadService {
                 && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
             haoyidaCustomerTermService.checkCreditForSale(
                     userInfo.getTenantId(), depotHead.getOrganId(), getDebtByBill(depotHead),
-                    userInfo.getId(), request);
+                    depotHead.getLinkNumber(), userInfo.getId(), request);
         }
         if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())
                 && BusinessConstants.SUB_TYPE_SALES_ORDER.equals(depotHead.getSubType())
@@ -1385,7 +1385,7 @@ public class DepotHeadService {
             if (increase.compareTo(BigDecimal.ZERO) > 0) {
                 haoyidaCustomerTermService.checkCreditForSale(
                         userInfo.getTenantId(), depotHead.getOrganId(), increase,
-                        userInfo.getId(), request);
+                        depotHead.getLinkNumber(), userInfo.getId(), request);
             }
         }
         if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())

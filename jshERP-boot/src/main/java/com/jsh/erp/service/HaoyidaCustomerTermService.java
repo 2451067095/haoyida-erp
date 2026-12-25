@@ -117,7 +117,8 @@ public class HaoyidaCustomerTermService {
      * A configured limit of zero permits no credit sale.
      */
     public void checkCreditForSale(Long tenantId, Long customerId, BigDecimal additionalDebt,
-                                   Long userId, HttpServletRequest request) throws Exception {
+                                   String linkedOrderNumber, Long userId,
+                                   HttpServletRequest request) throws Exception {
         if (tenantId == null || customerId == null || additionalDebt == null
                 || additionalDebt.compareTo(BigDecimal.ZERO) <= 0) {
             return;
@@ -137,17 +138,28 @@ public class HaoyidaCustomerTermService {
                 "SELECT id FROM jsh_supplier WHERE id = ? AND tenant_id = ? FOR UPDATE",
                 Long.class, customerId, tenantId);
         BigDecimal outstanding = outstandingReceivable(customerId);
-        BigDecimal after = outstanding.add(additionalDebt);
+        BigDecimal openOrders = outstandingSalesOrderAmount(tenantId, customerId, null);
+        // Shipping against an unfinished sales order replaces part of that commitment;
+        // it must not be counted both as open-order exposure and as new receivable.
+        BigDecimal released = BigDecimal.ZERO;
+        if (linkedOrderNumber != null && !linkedOrderNumber.isEmpty()) {
+            released = remainingSalesOrderAmount(tenantId, customerId, linkedOrderNumber).min(additionalDebt);
+        }
+        BigDecimal committed = outstanding.add(openOrders);
+        BigDecimal after = committed.add(additionalDebt).subtract(released);
         if (after.compareTo(limit) > 0) {
+            BigDecimal netIncrease = after.subtract(committed);
             try {
                 creditAuditService.logRejected(userId, tenantId, customerId, limit, outstanding,
-                        additionalDebt, after.subtract(limit), request);
+                        openOrders, netIncrease, after.subtract(limit), request);
             } catch (Exception auditException) {
                 logger.warn("HaoyiDa credit rejection audit log failed", auditException);
             }
-            String message = "客户信用额度不足：授信 " + limit.stripTrailingZeros().toPlainString()
+            String message = "客户信用额度不足（含未完成订单占用）：授信 "
+                    + limit.stripTrailingZeros().toPlainString()
                     + "，当前应收 " + outstanding.stripTrailingZeros().toPlainString()
-                    + "，本单新增 " + additionalDebt.stripTrailingZeros().toPlainString()
+                    + "，未完成订单占用 " + openOrders.stripTrailingZeros().toPlainString()
+                    + "，本单净新增 " + netIncrease.stripTrailingZeros().toPlainString()
                     + "，超过 " + after.subtract(limit).stripTrailingZeros().toPlainString();
             throw new BusinessRunTimeException(50991, message);
         }
@@ -176,6 +188,24 @@ public class HaoyidaCustomerTermService {
             result = jdbcTemplate.queryForObject(sql, BigDecimal.class, tenantId, customerId);
         }
         return result == null ? BigDecimal.ZERO : result;
+    }
+
+    /**
+     * Remaining commitment of one specific unfinished sales order, including
+     * subtraction of linked non-deleted sale-outs.
+     */
+    public BigDecimal remainingSalesOrderAmount(Long tenantId, Long customerId, String orderNumber) {
+        String sql = "SELECT GREATEST(o.discount_last_money - COALESCE((" +
+                "SELECT SUM(so.discount_last_money) FROM jsh_depot_head so " +
+                "WHERE so.tenant_id=o.tenant_id AND so.link_number=o.number " +
+                "AND so.type='出库' AND so.sub_type='销售' AND IFNULL(so.delete_flag,'0')<>'1'" +
+                "),0),0) FROM jsh_depot_head o " +
+                "WHERE o.tenant_id=? AND o.organ_id=? AND o.number=? " +
+                "AND o.type='其它' AND o.sub_type='销售订单' AND IFNULL(o.delete_flag,'0')<>'1' " +
+                "AND o.status IN ('0','1','3')";
+        List<BigDecimal> rows = jdbcTemplate.queryForList(sql, BigDecimal.class,
+                tenantId, customerId, orderNumber);
+        return rows.isEmpty() || rows.get(0) == null ? BigDecimal.ZERO : rows.get(0);
     }
 
     /**
