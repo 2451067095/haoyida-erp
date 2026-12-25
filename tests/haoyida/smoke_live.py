@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 ORIGIN = os.environ.get("HAOYIDA_ORIGIN", "http://127.0.0.1").rstrip("/")
@@ -40,6 +41,18 @@ def main():
     assert "<div id=app>" in origin_html or '<div id="app">' in origin_html, "Vue entry missing"
     health = call("/haoyida/health")
     assert health["status"] == "UP", health
+
+    # The admin HTML is intentionally public (static UI only), but data APIs must reject
+    # requests without the user session token.
+    admin_html = urllib.request.urlopen(API + "/haoyida-admin.html", timeout=30).read().decode("utf-8")
+    assert "耗易达扩展管理" in admin_html, "admin page missing"
+    try:
+        urllib.request.urlopen(API + "/haoyida/customer-price/list", timeout=30)
+    except urllib.error.HTTPError as error:
+        assert error.code == 500, error.code
+        assert "loginOut" in error.read().decode("utf-8", "replace"), "unexpected auth response"
+    else:
+        raise AssertionError("customer-price/list accepted an unauthenticated request")
 
     captcha = call("/user/randomImage")
     assert captcha["code"] == 200 and captcha["data"]["uuid"], "captcha endpoint failed"
@@ -72,8 +85,12 @@ def main():
     units = call("/unit/list?currentPage=1&pageSize=1", token=token)
     assert materials["code"] == 200 and materials["data"]["total"] >= 1, materials
     assert units["code"] == 200 and units["data"]["total"] >= 1, units
+    prices = call("/haoyida/customer-price/list", token=token)
+    credit = call("/haoyida/customer-term/credit-status?customerId=58", token=token)
+    assert prices["code"] == 200 and isinstance(prices["data"], list), prices
+    assert credit["code"] == 200 and "outstanding" in credit["data"], credit
 
-    print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s" % (
+    print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK" % (
         session_user["loginName"], session_user["username"],
         materials["data"]["total"], units["data"]["total"], health["status"]))
 

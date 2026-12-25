@@ -50,6 +50,10 @@
   正常 `randomImage` 验证码 → 登录拿 token → `getUserSession` 身份一致 → 读商品/单位列表
   （9/4）→ 健康端点 UP；输出 `SMOKE_OK login=jsh user=耗易达管理员 materials=9 units=4 health=UP`。
   它只读，不创建业务单据，不能替代业务流程/权限/财务验收。
+- 后续增强并重跑冒烟（2026-12-25）：确认静态管理页可加载；未带 token 访问
+  `haoyida/customer-price/list` 被后端 `loginOut`（HTTP500）拒绝；登录后能读取
+  客户价列表与客户信用状态。输出
+  `SMOKE_OK login=jsh user=耗易达管理员 materials=9 units=4 health=UP extensions=OK`。
 - 首张合成业务单据已通过原生 API 创建并回读：销售订单 `XSDD00000000674`（id 277），
   客户1、1 件衣服、单价 14、税率 12%、税额 1.68、状态 0（未审核）；明细见
   [合成业务冒烟-销售订单-20261225.md](合成业务冒烟-销售订单-20261225.md)。
