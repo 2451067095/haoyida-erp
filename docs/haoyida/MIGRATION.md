@@ -131,17 +131,19 @@
 再选最高价值、可独立验证的小功能以“华夏ERP模块 + 测试 + 中文说明”方式实现。v0.1 静态审计
 已写入 [需求差距审计-v0.1.md](需求差距审计-v0.1.md)，包含原生候选、明确缺口和待动态验证项目。
 
-## GitHub 开源状态（尚未发布）
+## GitHub 开源状态（已发布）
 
-- 本地新仓库 `D:\CodexWork\huaxia-erp`，当前分支 `feature/haoyida-migration`，`origin` 仍指向上游
-  `https://github.com/jishenghua/jshERP.git`；上游 commit 固定为上面列出的 SHA，便于审计差异。
-- 本机未安装 `gh`，无 `GITHUB_TOKEN`/`GH_TOKEN`，没有 GitHub SSH 私钥或凭据管理器登录；验证
-  `ssh -T git@github.com` 得到 `Permission denied (publickey)`。因此**还没有创建公开仓库、fork、
-  push 或 PR，也没有任何“已开源”链接**。
-- 需要用户提供可写入的 GitHub 仓库（如 `owner/repo`）及可撤销的写权限（PAT/GitHub App 或
-  在本机完成 `gh auth login`），或在 GitHub 网页创建 fork 后给出可推送地址。
-- 准备好以后：把本分支提交推到公开 fork → 补 README/迁移与许可说明 → 在 PR/Release 里逐项写明
-  哪些是上游已有、哪些是我们的改动和测试；未经用户授权不推送任何私有业务数据或密码文件。
+- **公开仓库：https://github.com/2451067095/haoyida-erp**，默认分支 `feature/haoyida-migration`。
+  本地分支同名，`origin` 仍指向上游 `https://github.com/jishenghua/jshERP.git`；
+  新仓库 remote 为 `haoyida`。上游 commit 固定为上面列出的 SHA，便于审计差异。
+- 2026-12-25 用户在本机 Edge 真实登录 GitHub 账号 `2451067095`；其后 GitHub CLI v2.108.0
+  通过 device flow 获授权，用 `gh repo create --public` 创建新仓库并推送分支。
+  首次推送的本地 HEAD 为 `f6fad14`（26 个我们的提交）；之后文档更新继续推同分支。
+  GitHub API 回读仓库 `private=false`、`default_branch=feature/haoyida-migration`，远端提交
+  SHA 与本地 HEAD 一致。发布记录与细节见[开源发布记录](开源发布准备-20261225.md)。
+- 之前确实没有可用写权限；本次是用户实际完成浏览器登录并授权后才成功，不伪报。
+- 当前是 public 的**独立新仓库**（不是 GitHub 网页 fork 按钮的 fork），保留上游 Apache-2.0
+  `LICENSE` 和原作者署名；没有提交实际密码、数据库导出、私有业务数据或 SSH 私钥。
 
 ## 部署摘要（不含密码，供复现）
 

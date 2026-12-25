@@ -3,6 +3,7 @@
 本仓库基于 [jishenghua/jshERP](https://github.com/jishenghua/jshERP)（原名华夏ERP）
 的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
 **Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
+公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
 
 ## 当前状态（2026-12-25）
 
@@ -17,7 +18,7 @@
 - 部署模板：`deploy/haoyida/`（systemd、Nginx、备份/恢复、手工 SQL 迁移）。
 - 运维探针：`GET /jshERP-boot/haoyida/health`（只读 liveness；不是业务就绪/健康全检）。
 - 可重复冒烟：`tests/haoyida/smoke_live.py`（正常验证码登录、会话、只读接口）。
-- 备份恢复：同机 DB 临时库恢复验证，32 张表/关键行数一致；脚本 `backup.sh`、
+- 备份恢复：同机 DB 临时库恢复验证，34 张表/关键行数一致；脚本 `backup.sh`、
   `verify_restore.sh`。
 - 合成业务实测：原生销售订单→出库，原生采购入库、付款、收款；覆盖订单/库存/往来
   对账单和账户余额，但也发现了 seed 库存不一致及若干口径限制，文档未隐去。
@@ -53,6 +54,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [付款收款闭环](docs/haoyida/付款收款闭环-20261225.md)
 - [多单位换算实测（修复单价被箱价覆盖的上游缺陷）](docs/haoyida/多单位换算实测-20261225.md)
 - [销售退货实测（含退货字段符号约定）](docs/haoyida/销售退货实测-20261225.md)
+- [开源发布记录（已公开发布）](docs/haoyida/开源发布准备-20261225.md)
 - [华夏ERP开发站部署模板](deploy/haoyida/README.md)
 
 ## 已知限制（上线前必须处理）
@@ -71,5 +73,8 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 
 ## 开源发布
 
-本分支尚未获得 GitHub 写权限进行推送（本地 commit 已准备）。发布前应保留原始
-`LICENSE`、原作者署名及本仓库的实测限制，不提交任何实际密码、数据库导出或私有业务数据。
+已于 2026-12-25 由用户授权的 GitHub 账号 `2451067095` 创建并推送公开仓库
+<https://github.com/2451067095/haoyida-erp>，默认分支 `feature/haoyida-migration`。
+本次是用 GitHub CLI device flow 经用户真实浏览器登录后建仓；没有伪造或匿名发布。
+截至发布时仍是内网开发验证阶段，不是生产上线。`LICENSE`、原作者署名及本仓库的实测限制
+均保留；没有提交实际密码、数据库导出、私有业务数据或 SSH 私钥。

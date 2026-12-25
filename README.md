@@ -1,6 +1,7 @@
 # 耗易达二次开发分支说明
 
 本仓库是管伊佳ERP/华夏ERP（`jishenghua/jshERP`，Apache-2.0）的耗易达二次开发分支。
+已在 GitHub 公开：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
 迁移状态、新增功能（含客户专属价格 v0.1）、部署/测试与未验证限制见
 [README.haoyida.md](README.haoyida.md) 与 [docs/haoyida/MIGRATION.md](docs/haoyida/MIGRATION.md)。
 以下为原版 README，保留原项目介绍与署名。
