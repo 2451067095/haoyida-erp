@@ -132,6 +132,8 @@ def main():
     assert prices["code"] == 200 and isinstance(prices["data"], list), prices
     assert credit["code"] == 200 and "outstanding" in credit["data"], credit
     assert "openOrderAmount" in credit["data"], credit
+    assert isinstance(credit["data"].get("openOrders"), list), credit
+    assert credit["data"].get("openOrderCount") == len(credit["data"]["openOrders"]), credit
     assert profit["code"] == 200 and profit["data"]["contributionProfit"] == 60, profit
     assert profit["data"]["finalNetProfit"] is False, profit
     summary = call("/haoyida/order-profit/summary?groupBy=month", token=token)

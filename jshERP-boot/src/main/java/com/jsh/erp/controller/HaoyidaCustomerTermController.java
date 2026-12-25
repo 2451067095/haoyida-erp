@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** HaoyiDa customer credit/term metadata v0.1. Writes are tenant-owner only. */
@@ -57,6 +58,9 @@ public class HaoyidaCustomerTermController {
         data.put("customerId", customerId);
         data.put("outstanding", outstanding);
         data.put("openOrderAmount", openOrderAmount);
+        List<Map<String, Object>> openOrders = customerTermService.openSalesOrders(user.getTenantId(), customerId);
+        data.put("openOrders", openOrders);
+        data.put("openOrderCount", openOrders.size());
         if (term == null) {
             data.put("configured", false);
             return result(200, "OK", data);

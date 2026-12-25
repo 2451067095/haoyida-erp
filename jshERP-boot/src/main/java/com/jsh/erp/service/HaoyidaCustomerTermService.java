@@ -191,6 +191,29 @@ public class HaoyidaCustomerTermService {
     }
 
     /**
+     * Read-only breakdown of the same unfulfilled sales-order commitments
+     * included in outstandingSalesOrderAmount. Helps explain the credit status;
+     * it does not reserve stock or post any accounting data.
+     */
+    public List<Map<String, Object>> openSalesOrders(Long tenantId, Long customerId) {
+        String sql = "SELECT x.* FROM (" +
+                "SELECT o.id, o.number, o.status, " +
+                "CASE o.status WHEN '0' THEN '草稿' WHEN '1' THEN '已审核' WHEN '3' THEN '部分履约' ELSE o.status END AS statusLabel, " +
+                "DATE_FORMAT(o.oper_time,'%Y-%m-%d %H:%i:%s') AS operTime, " +
+                "o.discount_last_money AS orderAmount, " +
+                "COALESCE((SELECT SUM(so.discount_last_money) FROM jsh_depot_head so " +
+                "WHERE so.tenant_id=o.tenant_id AND so.link_number=o.number " +
+                "AND so.type='出库' AND so.sub_type='销售' AND IFNULL(so.delete_flag,'0')<>'1'),0) AS fulfilledAmount, " +
+                "GREATEST(o.discount_last_money - COALESCE((SELECT SUM(so.discount_last_money) FROM jsh_depot_head so " +
+                "WHERE so.tenant_id=o.tenant_id AND so.link_number=o.number AND so.type='出库' AND so.sub_type='销售' " +
+                "AND IFNULL(so.delete_flag,'0')<>'1'),0),0) AS remainingAmount " +
+                "FROM jsh_depot_head o WHERE o.tenant_id=? AND o.organ_id=? " +
+                "AND o.type='其它' AND o.sub_type='销售订单' AND IFNULL(o.delete_flag,'0')<>'1' " +
+                "AND o.status IN ('0','1','3')) x WHERE x.remainingAmount>0 ORDER BY x.operTime, x.id";
+        return jdbcTemplate.queryForList(sql, tenantId, customerId);
+    }
+
+    /**
      * Remaining commitment of one specific unfinished sales order, including
      * subtraction of linked non-deleted sale-outs.
      */
