@@ -24,6 +24,9 @@
 - **客户专属价格 v0.1**：新表+租户隔离服务+API+原生销售取价优先接入。
   该功能目前 API-only（没有管理页面）；详见
   [docs/haoyida/客户专属价格-v0.1.md](docs/haoyida/客户专属价格-v0.1.md)。
+- **客户信用与账期 v0.1**：额度/账期天数的租户隔离 API 和到期日计算；尚未强制拦截
+  超信用销售，未接逾期清单/催收；详见
+  [docs/haoyida/客户信用与账期-v0.1.md](docs/haoyida/客户信用与账期-v0.1.md)。
 
 ## 验证命令
 
@@ -42,6 +45,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [迁移记录](docs/haoyida/MIGRATION.md)：切换决策、部署事实、证据和未验证项
 - [需求差距审计 v0.1](docs/haoyida/需求差距审计-v0.1.md)：原生候选 vs 缺口
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
+- [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [备份恢复演练](docs/haoyida/备份恢复演练-20261225.md)
 - [销售订单合成冒烟](docs/haoyida/合成业务冒烟-销售订单-20261225.md)
 - [采购入库合成冒烟](docs/haoyida/合成业务冒烟-采购入库-20261225.md)

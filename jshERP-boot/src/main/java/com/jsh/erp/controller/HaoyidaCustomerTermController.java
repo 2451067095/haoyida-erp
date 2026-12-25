@@ -1,0 +1,117 @@
+package com.jsh.erp.controller;
+
+import com.alibaba.fastjson.JSONObject;
+import com.jsh.erp.datasource.entities.User;
+import com.jsh.erp.service.HaoyidaCustomerTermService;
+import com.jsh.erp.service.UserService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.annotation.Resource;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** HaoyiDa customer credit/term metadata v0.1. Writes are tenant-owner only. */
+@RestController
+@RequestMapping("/haoyida/customer-term")
+public class HaoyidaCustomerTermController {
+
+    @Resource
+    private HaoyidaCustomerTermService customerTermService;
+
+    @Resource
+    private UserService userService;
+
+    @GetMapping("/get")
+    public Map<String, Object> get(@RequestParam Long customerId) throws Exception {
+        User user = requireTenantUser();
+        return result(200, "OK", customerTermService.get(user.getTenantId(), customerId));
+    }
+
+    @GetMapping("/list")
+    public Map<String, Object> list() throws Exception {
+        User user = requireTenantUser();
+        return result(200, "OK", customerTermService.list(user.getTenantId()));
+    }
+
+    @GetMapping("/due-date")
+    public Map<String, Object> dueDate(@RequestParam Long customerId, @RequestParam String billDate) throws Exception {
+        User user = requireTenantUser();
+        try {
+            LocalDate parsedBillDate = LocalDate.parse(billDate.trim());
+            Map<String, Object> term = customerTermService.get(user.getTenantId(), customerId);
+            if (term == null) {
+                return result(404, "该客户未配置账期", null);
+            }
+            Number daysValue = (Number) term.get("graceDays");
+            int graceDays = daysValue == null ? 0 : daysValue.intValue();
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("customerId", customerId);
+            data.put("billDate", parsedBillDate.toString());
+            data.put("graceDays", graceDays);
+            data.put("dueDate", customerTermService.dueDate(parsedBillDate, graceDays).toString());
+            return result(200, "OK", data);
+        } catch (DateTimeParseException e) {
+            return result(400, "billDate 必须为 YYYY-MM-DD", null);
+        }
+    }
+
+    @PostMapping("/save")
+    public Map<String, Object> save(@RequestBody JSONObject body) throws Exception {
+        User user = requireTenantUser();
+        if (user.getId() == null || !user.getId().equals(user.getTenantId())) {
+            return result(403, "仅租户管理员可维护客户账期", null);
+        }
+        Long customerId = body.getLong("customerId");
+        BigDecimal creditLimit = body.getBigDecimal("creditLimit");
+        Integer graceDays = body.getInteger("graceDays");
+        Integer enabled = body.getInteger("enabled");
+        if (customerId == null) {
+            return result(400, "customerId 不能为空", null);
+        }
+        if (creditLimit == null || creditLimit.compareTo(BigDecimal.ZERO) < 0) {
+            return result(400, "creditLimit 必须大于或等于 0", null);
+        }
+        if (graceDays == null) {
+            graceDays = 0;
+        }
+        if (graceDays < 0 || graceDays > 365) {
+            return result(400, "graceDays 必须在 0 到 365 之间", null);
+        }
+        if (enabled == null) {
+            enabled = 1;
+        }
+        if (enabled != 0 && enabled != 1) {
+            return result(400, "enabled 只能是 0 或 1", null);
+        }
+        try {
+            customerTermService.save(user.getTenantId(), customerId, creditLimit, graceDays, enabled, user.getId());
+            return result(200, "OK", customerTermService.get(user.getTenantId(), customerId));
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
+    private User requireTenantUser() throws Exception {
+        User user = userService.getCurrentUser();
+        if (user == null || user.getTenantId() == null) {
+            throw new IllegalArgumentException("仅租户账号可用");
+        }
+        return user;
+    }
+
+    private Map<String, Object> result(int code, String message, Object data) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", code);
+        body.put("msg", message);
+        body.put("data", data);
+        return body;
+    }
+}

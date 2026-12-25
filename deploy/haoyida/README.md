@@ -19,11 +19,15 @@
 
 ```bash
 mysql -u root jsh_erp < deploy/haoyida/migrations/001_haoyida_customer_price.sql
+mysql -u root jsh_erp < deploy/haoyida/migrations/002_haoyida_customer_term.sql
 ```
 
 新增客户专属价格 API 与优先级说明见
 [`docs/haoyida/客户专属价格-v0.1.md`](../../docs/haoyida/客户专属价格-v0.1.md)；
 目前仅后端 API，Vue 管理页与权限/审批尚未实现。
+
+客户信用/账期 v0.1 同样是 API-only，仅保存额度和天数并计算到期日，尚未强制拦截超信用销售；
+见 [`docs/haoyida/客户信用与账期-v0.1.md`](../../docs/haoyida/客户信用与账期-v0.1.md)。
 
 安装模板：
 
