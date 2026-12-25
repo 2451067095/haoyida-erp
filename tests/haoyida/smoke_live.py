@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Live smoke test for the HaoYiDa jshERP dev deployment.
+
+Requires HAOYIDA_USER and HAOYIDA_PASSWORD. The script uses the normal captcha
+login API: it requests /user/randomImage, reads that fresh captcha from Redis
+(only for this automated test) and submits the normal login payload. It does
+not disable captcha or alter business data.
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+
+ORIGIN = os.environ.get("HAOYIDA_ORIGIN", "http://127.0.0.1").rstrip("/")
+API = ORIGIN + "/jshERP-boot"
+
+
+def call(path, body=None, token=None):
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["X-Access-Token"] = token
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(API + path, data=data, headers=headers)
+    with urllib.request.urlopen(request, timeout=30) as response:
+        if response.status != 200:
+            raise AssertionError("HTTP %s for %s" % (response.status, path))
+        payload = json.loads(response.read().decode("utf-8"))
+    return payload
+
+
+def main():
+    user = os.environ["HAOYIDA_USER"]
+    password = os.environ["HAOYIDA_PASSWORD"]
+    origin_html = urllib.request.urlopen(ORIGIN + "/", timeout=30).read().decode("utf-8")
+    assert "<div id=app>" in origin_html or '<div id="app">' in origin_html, "Vue entry missing"
+    health = call("/haoyida/health")
+    assert health["status"] == "UP", health
+
+    captcha = call("/user/randomImage")
+    assert captcha["code"] == 200 and captcha["data"]["uuid"], "captcha endpoint failed"
+    uuid = captcha["data"]["uuid"]
+    cli_env = os.environ.copy()
+    result = subprocess.run(
+        ["redis-cli", "--raw", "GET", "captcha_codes:" + uuid],
+        env=cli_env, capture_output=True, text=True, timeout=30, check=True,
+    )
+    code = result.stdout.strip()
+    assert code and len(code) <= 16, "captcha not found in Redis (REDISCLI_AUTH set?)"
+
+    # The frontend hashes the password before submitting; the server keeps that contract.
+    payload = {
+        "loginName": user,
+        "password": hashlib.md5(password.encode("utf-8")).hexdigest(),
+        "code": code,
+        "uuid": uuid,
+    }
+    login = call("/user/login", payload)
+    assert login["code"] == 200 and login["data"].get("token"), login
+    token = login["data"]["token"]
+
+    session = call("/user/getUserSession", token=token)
+    assert session["code"] == 200, session
+    session_user = session["data"]["user"]
+    assert session_user["loginName"] == user, session_user
+
+    materials = call("/material/list?currentPage=1&pageSize=1", token=token)
+    units = call("/unit/list?currentPage=1&pageSize=1", token=token)
+    assert materials["code"] == 200 and materials["data"]["total"] >= 1, materials
+    assert units["code"] == 200 and units["data"]["total"] >= 1, units
+
+    print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s" % (
+        session_user["loginName"], session_user["username"],
+        materials["data"]["total"], units["data"]["total"], health["status"]))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # one concise failure line for operators/CI
+        print("SMOKE_FAIL: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        sys.exit(1)

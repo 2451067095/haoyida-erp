@@ -46,6 +46,10 @@
 - 健康验证：`GET /` 200、`/jshERP-boot/doc.html` 200；通过登录页真实验证码完成浏览器登录，
   跳转 `/dashboard/analysis`，页面出现“首页/零售管理/采购管理/销售管理/仓库管理/财务管理/
   报表查询/商品管理/基础资料/系统管理”和中文仪表盘；非登录态未当作已验证。
+- 2026-12-25 在 VM 上用 `tests/haoyida/smoke_live.py` 跑通可复跑的活站冒烟（标准库 Python）：
+  正常 `randomImage` 验证码 → 登录拿 token → `getUserSession` 身份一致 → 读商品/单位列表
+  （9/4）→ 健康端点 UP；输出 `SMOKE_OK login=jsh user=耗易达管理员 materials=9 units=4 health=UP`。
+  它只读，不创建业务单据，不能替代业务流程/权限/财务验收。
 - 首批代码改动：新增匿名 liveness 探针 `GET /jshERP-boot/haoyida/health`（只报进程存活，
   不连库/不泄露数据），并在 `LogCostFilter` 的免登录白名单中精确加入该路径。
   `HaoyidaHealthControllerTest` 通过 Spring MVC standalone 验证 JSON（1 测试通过）；
