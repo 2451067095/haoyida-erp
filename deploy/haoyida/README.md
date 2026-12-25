@@ -15,6 +15,16 @@
 `/opt/huaxia/{logs,plugins,pluginConfig}`、`/opt/jshERP/{upload,export}`、`/opt/tmp/tomcat`
 并赋予运行用户写权限。数据库名 `jsh_erp`，先导入上游 `docs/jsh_erp.sql` 的32张表。
 
+耗易达扩展迁移（目前手工执行、idempotent）：
+
+```bash
+mysql -u root jsh_erp < deploy/haoyida/migrations/001_haoyida_customer_price.sql
+```
+
+新增客户专属价格 API 与优先级说明见
+[`docs/haoyida/客户专属价格-v0.1.md`](../../docs/haoyida/客户专属价格-v0.1.md)；
+目前仅后端 API，Vue 管理页与权限/审批尚未实现。
+
 安装模板：
 
 ```bash

@@ -61,6 +61,9 @@ public class MaterialController extends BaseController {
     @Resource
     private SupplierService supplierService;
 
+    @Resource
+    private HaoyidaCustomerPriceService haoyidaCustomerPriceService;
+
     @Value(value="${file.uploadType}")
     private Long fileUploadType;
 
@@ -617,7 +620,22 @@ public class MaterialController extends BaseController {
                         if(organId == null) {
                             mvo.setBillPrice(mvo.getWholesaleDecimal());
                         } else {
-                            if(systemConfigService.getCustomerStaticPriceFlag()) {
+                            BigDecimal customerPrice = null;
+                            try {
+                                User currentUser = userService.getCurrentUser();
+                                if(currentUser != null && currentUser.getTenantId() != null) {
+                                    String priceUom = StringUtil.isNotEmpty(mvo.getCommodityUnit())
+                                            ? mvo.getCommodityUnit() : mvo.getUnit();
+                                    customerPrice = haoyidaCustomerPriceService.findEffectivePrice(
+                                            currentUser.getTenantId(), organId, mvo.getId(), priceUom);
+                                }
+                            } catch (Exception priceException) {
+                                logger.warn("HaoyiDa customer price lookup failed; falling back to native price", priceException);
+                            }
+                            if(customerPrice != null) {
+                                //显式有效的客户价格协议优先于“最近成交价/静态批发价”
+                                mvo.setBillPrice(customerPrice);
+                            } else if(systemConfigService.getCustomerStaticPriceFlag()) {
                                 //已经开启了客户静态单价的开关
                                 mvo.setBillPrice(mvo.getWholesaleDecimal());
                             } else {
