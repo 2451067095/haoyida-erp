@@ -6,6 +6,7 @@
 公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
 开发预发布：[v0.1-dev-preview.2](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.2)（不是生产版）。
 上一版：[v0.1-dev-preview](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview)。
+先读：[当前状态总览](docs/haoyida/当前状态总览-20261225.md)（范围、证据、测试数据与上线阻断）。
 
 ## 当前状态（2026-12-25）
 
