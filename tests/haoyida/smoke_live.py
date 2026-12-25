@@ -98,6 +98,9 @@ def main():
     summary = call("/haoyida/order-profit/summary?groupBy=month", token=token)
     assert summary["code"] == 200 and isinstance(summary["data"]["rows"], list), summary
     assert summary["data"]["totals"]["salesOutCount"] >= 1, summary
+    by_product = call("/haoyida/order-profit/by-product", token=token)
+    assert by_product["code"] == 200 and isinstance(by_product["data"]["rows"], list), by_product
+    assert by_product["data"]["finalNetProfit"] is False, by_product
 
     print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK profitSummary=OK" % (
         session_user["loginName"], session_user["username"],

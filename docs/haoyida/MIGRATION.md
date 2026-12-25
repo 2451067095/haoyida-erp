@@ -208,3 +208,7 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   后补通用 `/order-profit/summary?groupBy=customer|salesman|month&beginDate=&endDate=`：
   12月month→2026-12一行合计贡献1119，salesman→未指定一行相同合计（合成数据未填业务员），
   customer两行同原接口；非法groupBy返回400。其它维度未做。
+- 商品毛利汇总 v0.1：只读 `/order-profit/by-product?beginDate=&endDate=`，按material_id汇总。
+  12月候选3产品：619净1048/成本132/毛利916，579净360/成本240/毛利120，
+  577净240/成本120/毛利120；去重7单合计净1648/成本492/毛利1156/70.15%。
+  headerNet=1648无未分摊表头优惠；直接费用未分摊、未验整单优惠；首次totals count null已修复。

@@ -13,6 +13,7 @@
   （500-400-30-10 应得贡献利润60，且 `finalNetProfit=false`）；不写业务数据。
 - 登录后读取订单利润按月份汇总（`groupBy=month`）并断言 `code=200`、rows为列表、
   至少有一张销售出库。只读，不写业务数据。
+- 登录后读取按商品毛利汇总并断言 `code=200`、rows为列表、`finalNetProfit=false`。
 
 该脚本用于开发/验证站，需要：
 
