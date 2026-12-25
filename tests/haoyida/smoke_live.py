@@ -101,6 +101,9 @@ def main():
     by_product = call("/haoyida/order-profit/by-product", token=token)
     assert by_product["code"] == 200 and isinstance(by_product["data"]["rows"], list), by_product
     assert by_product["data"]["finalNetProfit"] is False, by_product
+    opex = call("/haoyida/operating-expense/summary?beginDate=2026-12-01&endDate=2026-12-31", token=token)
+    assert opex["code"] == 200 and "totalAmount" in opex["data"], opex
+    assert opex["data"]["finalNetProfit"] is False, opex
 
     print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK profitSummary=OK" % (
         session_user["loginName"], session_user["username"],

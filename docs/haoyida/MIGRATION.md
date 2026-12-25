@@ -212,3 +212,7 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   12月候选3产品：619净1048/成本132/毛利916，579净360/成本240/毛利120，
   577净240/成本120/毛利120；去重7单合计净1648/成本492/毛利1156/70.15%。
   headerNet=1648无未分摊表头优惠；直接费用未分摊、未验整单优惠；首次totals count null已修复。
+- 企业经营费用 v0.1：迁移004新增 `jsh_haoyida_operating_expense`；`/haoyida/operating-expense/list|summary|save`
+  手工登记企业期间费用；实测salary1000+rent500+advertising200，2026-12合计1700/3行；
+  不与订单贡献利润相减、finalNetProfit=false；非法类别/负金额400。
+  无审批/凭证/分摊/UI。详见[企业经营费用-v0.1.md](企业经营费用-v0.1.md)。
