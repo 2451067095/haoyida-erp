@@ -240,6 +240,8 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   其余原生权限/配置接口仍未全量审计。
 - 功能菜单写接口加固：function add/update/delete/deleteBatch加管理员守卫；
   test123调function/add返回403“仅租户管理员可管理功能菜单”，账号状态恢复；仍未全量审计。
+- 系统参数写接口加固：systemConfig add/update/delete/deleteBatch加管理员守卫；
+  test123调systemConfig/add返回403“仅租户管理员可管理系统参数”，jsh PBKDF2/test123封禁状态保持。
 - 密码升级已接入普通登录：迁移005扩password列至255；jsh首次MD5登录升级为PBKDF2（87字符），
   二次PBKDF2登录通过、错密码拒绝；test123改密旧密码失败/新密码成功且已恢复原hash/status。
   微信绑定保留MD5、仍无HTTPS/限速；详见[密码存储升级-方案-v0.1.md](密码存储升级-方案-v0.1.md)。
