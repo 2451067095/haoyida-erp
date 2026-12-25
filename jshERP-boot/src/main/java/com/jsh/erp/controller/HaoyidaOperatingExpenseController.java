@@ -40,6 +40,7 @@ public class HaoyidaOperatingExpenseController {
     public Map<String, Object> list(@RequestParam(required = false) String beginDate,
                                     @RequestParam(required = false) String endDate) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看企业经营费用", null);
         try {
             return result(200, "OK", expenseService.list(user.getTenantId(),
                     parseDate(beginDate), parseDate(endDate)));
@@ -54,6 +55,7 @@ public class HaoyidaOperatingExpenseController {
     public Map<String, Object> summary(@RequestParam(required = false) String beginDate,
                                        @RequestParam(required = false) String endDate) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看企业经营费用", null);
         try {
             return result(200, "OK", expenseService.summary(user.getTenantId(),
                     parseDate(beginDate), parseDate(endDate)));
@@ -101,6 +103,10 @@ public class HaoyidaOperatingExpenseController {
             throw new IllegalArgumentException("仅租户账号可用");
         }
         return user;
+    }
+
+    private boolean isTenantAdmin(User user) {
+        return user.getId() != null && user.getId().equals(user.getTenantId());
     }
 
     private Map<String, Object> result(int code, String message, Object data) {

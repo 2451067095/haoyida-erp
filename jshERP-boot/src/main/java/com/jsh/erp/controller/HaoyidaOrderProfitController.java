@@ -40,6 +40,7 @@ public class HaoyidaOrderProfitController {
                                             @RequestParam(required = false) BigDecimal giftCost,
                                             @RequestParam(required = false) BigDecimal otherDirectFee) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             return result(200, "OK", orderProfitService.calculateFromSalesOut(
                     user.getTenantId(), number, deliveryFee, packagingFee, commission, giftCost, otherDirectFee));
@@ -50,7 +51,8 @@ public class HaoyidaOrderProfitController {
 
     @PostMapping("/calculate")
     public Map<String, Object> calculate(@RequestBody JSONObject body) throws Exception {
-        requireTenantUser();
+        User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             BigDecimal netRevenue = body.getBigDecimal("netSalesAmount");
             BigDecimal productCost = body.getBigDecimal("productCost");
@@ -70,6 +72,7 @@ public class HaoyidaOrderProfitController {
     public Map<String, Object> byCustomer(@RequestParam(required = false) String beginDate,
                                           @RequestParam(required = false) String endDate) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
@@ -86,6 +89,7 @@ public class HaoyidaOrderProfitController {
                                        @RequestParam(required = false) String endDate,
                                        @RequestParam(required = false) String groupBy) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
@@ -101,6 +105,7 @@ public class HaoyidaOrderProfitController {
     public Map<String, Object> byProduct(@RequestParam(required = false) String beginDate,
                                          @RequestParam(required = false) String endDate) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
@@ -116,6 +121,7 @@ public class HaoyidaOrderProfitController {
     public Map<String, Object> byWarehouse(@RequestParam(required = false) String beginDate,
                                            @RequestParam(required = false) String endDate) throws Exception {
         User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
@@ -133,6 +139,10 @@ public class HaoyidaOrderProfitController {
             throw new IllegalArgumentException("仅租户账号可用");
         }
         return user;
+    }
+
+    private boolean isTenantAdmin(User user) {
+        return user.getId() != null && user.getId().equals(user.getTenantId());
     }
 
     private Map<String, Object> result(int code, String message, Object data) {
