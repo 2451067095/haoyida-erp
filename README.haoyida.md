@@ -53,6 +53,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [客户价/信用账期保存的原生操作日志](docs/haoyida/客户配置操作日志-20261225.md)
 - [信用拦截拒绝日志](docs/haoyida/信用拦截拒绝日志-20261225.md)
+- [非管理员写入拒绝实测](docs/haoyida/非管理员权限实测-20261225.md)
 - [备份恢复演练](docs/haoyida/备份恢复演练-20261225.md)
 - [销售订单合成冒烟](docs/haoyida/合成业务冒烟-销售订单-20261225.md)
 - [采购入库合成冒烟](docs/haoyida/合成业务冒烟-采购入库-20261225.md)
