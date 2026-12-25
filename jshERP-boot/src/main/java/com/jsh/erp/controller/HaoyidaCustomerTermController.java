@@ -3,6 +3,7 @@ package com.jsh.erp.controller;
 import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.datasource.entities.User;
 import com.jsh.erp.service.HaoyidaCustomerTermService;
+import com.jsh.erp.service.LogService;
 import com.jsh.erp.service.UserService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -28,6 +30,9 @@ public class HaoyidaCustomerTermController {
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private LogService logService;
 
     @GetMapping("/get")
     public Map<String, Object> get(@RequestParam Long customerId) throws Exception {
@@ -86,7 +91,7 @@ public class HaoyidaCustomerTermController {
     }
 
     @PostMapping("/save")
-    public Map<String, Object> save(@RequestBody JSONObject body) throws Exception {
+    public Map<String, Object> save(@RequestBody JSONObject body, HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
         if (user.getId() == null || !user.getId().equals(user.getTenantId())) {
             return result(403, "仅租户管理员可维护客户账期", null);
@@ -115,6 +120,10 @@ public class HaoyidaCustomerTermController {
         }
         try {
             customerTermService.save(user.getTenantId(), customerId, creditLimit, graceDays, enabled, user.getId());
+            logService.insertLogWithUserId(user.getId(), user.getTenantId(), "客户信用账期",
+                    "保存客户信用账期：客户=" + customerId + "，授信="
+                            + creditLimit.stripTrailingZeros().toPlainString()
+                            + "，账期天数=" + graceDays + "，启用=" + enabled, request);
             return result(200, "OK", customerTermService.get(user.getTenantId(), customerId));
         } catch (IllegalArgumentException e) {
             return result(400, e.getMessage(), null);

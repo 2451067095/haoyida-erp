@@ -3,6 +3,7 @@ package com.jsh.erp.controller;
 import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.datasource.entities.User;
 import com.jsh.erp.service.HaoyidaCustomerPriceService;
+import com.jsh.erp.service.LogService;
 import com.jsh.erp.service.UserService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -35,6 +37,9 @@ public class HaoyidaCustomerPriceController {
     @Resource
     private UserService userService;
 
+    @Resource
+    private LogService logService;
+
     @GetMapping("/effective")
     public Map<String, Object> effective(@RequestParam Long customerId, @RequestParam Long materialId,
                                          @RequestParam String uom) throws Exception {
@@ -50,7 +55,7 @@ public class HaoyidaCustomerPriceController {
     }
 
     @PostMapping("/save")
-    public Map<String, Object> save(@RequestBody JSONObject body) throws Exception {
+    public Map<String, Object> save(@RequestBody JSONObject body, HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
         if (user.getId() == null || !user.getId().equals(user.getTenantId())) {
             return result(403, "仅租户管理员可维护客户价格", null);
@@ -85,6 +90,11 @@ public class HaoyidaCustomerPriceController {
 
             customerPriceService.save(user.getTenantId(), customerId, materialId, uom, price,
                     validFrom, validTo, enabled, user.getId());
+            logService.insertLogWithUserId(user.getId(), user.getTenantId(), "客户专属价",
+                    "保存客户专属价：客户=" + customerId + "，商品=" + materialId + "，单位=" + uom
+                            + "，价格=" + price.stripTrailingZeros().toPlainString()
+                            + "，有效期=" + validFrom + "~" + (validTo == null ? "不限" : validTo)
+                            + "，启用=" + enabled, request);
             return result(200, "OK", customerPriceService.getEffectiveInfo(
                     user.getTenantId(), customerId, materialId, uom));
         } catch (DateTimeParseException | IllegalArgumentException e) {
