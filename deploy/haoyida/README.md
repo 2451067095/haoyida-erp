@@ -25,6 +25,16 @@ systemctl daemon-reload && systemctl enable --now huaxia-backend
 nginx -t && systemctl reload nginx
 ```
 
+部署后无登录 liveness 探针：
+
+```bash
+curl -fsS http://127.0.0.1/jshERP-boot/haoyida/health
+# {"status":"UP","service":"haoyida-erp","platform":"jshERP","timestamp":"..."}
+```
+
+它只表示后端进程能响应，不检查 MySQL/Redis 或登录；完整就绪仍要登录走正常业务接口。
+后端单元测试：`mvn -B -Dtest=HaoyidaHealthControllerTest test`。
+
 这是开发站的最小验证配置：HTTP、无生产域名、无 TLS、无备份/恢复验收。详见
 [`docs/haoyida/MIGRATION.md`](../../docs/haoyida/MIGRATION.md)。不要将实际 `application.yml`、
 初始随机密码或业务数据库导出提交到仓库。

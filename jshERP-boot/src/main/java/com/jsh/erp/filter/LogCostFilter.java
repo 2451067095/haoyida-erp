@@ -52,7 +52,8 @@ public class LogCostFilter implements Filter {
         if (requestUrl.equals("/jshERP-boot/doc.html") || requestUrl.equals("/jshERP-boot/user/login")
                 || requestUrl.equals("/jshERP-boot/user/register") || requestUrl.equals("/jshERP-boot/user/weixinLogin")
                 || requestUrl.equals("/jshERP-boot/user/weixinBind") || requestUrl.equals("/jshERP-boot/user/registerUser")
-                || requestUrl.equals("/jshERP-boot/user/randomImage")) {
+                || requestUrl.equals("/jshERP-boot/user/randomImage")
+                || requestUrl.equals("/jshERP-boot/haoyida/health")) {
             chain.doFilter(request, response);
             return;
         }
