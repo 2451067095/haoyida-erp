@@ -1370,6 +1370,16 @@ public class DepotHeadService {
         }
         //获取之前的关联单据信息
         DepotHead preDepotHead = getDepotHead(depotHead.getId());
+        // Changing/removing the link on a draft sale-out leaves the original linked
+        // sales order marked complete (observed on 2026-12-25), so block that edit.
+        if (preDepotHead != null
+                && BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(preDepotHead.getType())
+                && BusinessConstants.SUB_TYPE_SALES.equals(preDepotHead.getSubType())
+                && preDepotHead.getLinkNumber() != null && !preDepotHead.getLinkNumber().isEmpty()
+                && !preDepotHead.getLinkNumber().equals(depotHead.getLinkNumber())) {
+            throw new BusinessRunTimeException(500,
+                    "已关联销售订单的销售出库单不能修改或移除关联订单，请删除草稿后重新开单");
+        }
         // HaoyiDa v0.1: an edit that increases a sales-out's credit must also fit the limit.
         if (BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
                 && BusinessConstants.SUB_TYPE_SALES.equals(depotHead.getSubType())
