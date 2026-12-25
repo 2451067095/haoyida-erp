@@ -1,3 +1,12 @@
+# 耗易达二次开发分支说明
+
+本仓库是管伊佳ERP/华夏ERP（`jishenghua/jshERP`，Apache-2.0）的耗易达二次开发分支。
+迁移状态、新增功能（含客户专属价格 v0.1）、部署/测试与未验证限制见
+[README.haoyida.md](README.haoyida.md) 与 [docs/haoyida/MIGRATION.md](docs/haoyida/MIGRATION.md)。
+以下为原版 README，保留原项目介绍与署名。
+
+---
+
 # 项目总述
 * 很多人说管伊佳ERP（原名：华夏ERP，英文名：jshERP）是目前人气领先的国产ERP系统
 * 虽然目前只有进销存+财务+生产的功能，但后面将会推出ERP的全部功能，有兴趣请帮点一下 **Star** 哦

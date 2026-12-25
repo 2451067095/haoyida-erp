@@ -1,0 +1,64 @@
+# 耗易达 × 华夏ERP（二次开发说明）
+
+本仓库基于 [jishenghua/jshERP](https://github.com/jishenghua/jshERP)（原名华夏ERP）
+的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
+**Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
+
+## 当前状态（2026-12-25）
+
+**内网开发/验证阶段，尚未达到生产上线标准。** 已完成平台切换和第一批可验证功能；
+更完整的需求差距、实测数据与限制见 [docs/haoyida/MIGRATION.md](docs/haoyida/MIGRATION.md)
+和 [docs/haoyida/需求差距审计-v0.1.md](docs/haoyida/需求差距审计-v0.1.md)。
+
+已完成并有本地验证记录的内容：
+
+- 开发站：Ubuntu 26.04 + JDK8 + MySQL 8.4 + Redis 8 + Nginx 1.28.3；后端为原生
+  jshERP 3.6-SNAPSHOT 构建，使用独立 DB 用户与强随机启动密码（不写进仓库）。
+- 部署模板：`deploy/haoyida/`（systemd、Nginx、备份/恢复、手工 SQL 迁移）。
+- 运维探针：`GET /jshERP-boot/haoyida/health`（只读 liveness；不是业务就绪/健康全检）。
+- 可重复冒烟：`tests/haoyida/smoke_live.py`（正常验证码登录、会话、只读接口）。
+- 备份恢复：同机 DB 临时库恢复验证，32 张表/关键行数一致；脚本 `backup.sh`、
+  `verify_restore.sh`。
+- 合成业务实测：原生销售订单→出库，原生采购入库、付款、收款；覆盖订单/库存/往来
+  对账单和账户余额，但也发现了 seed 库存不一致及若干口径限制，文档未隐去。
+- **客户专属价格 v0.1**：新表+租户隔离服务+API+原生销售取价优先接入。
+  该功能目前 API-only（没有管理页面）；详见
+  [docs/haoyida/客户专属价格-v0.1.md](docs/haoyida/客户专属价格-v0.1.md)。
+
+## 验证命令
+
+```bash
+# 单元测试（需要 JDK8 + Maven；上游模块级构建）
+cd jshERP-boot && mvn -B -Dtest=HaoyidaHealthControllerTest test
+# 前端（Node 20）
+cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run build
+```
+
+活站冒烟需要登录密码与 Redis 读取验证码的能力，见
+[tests/haoyida/README.md](tests/haoyida/README.md)。这些测试不是完整业务验收。
+
+## 目录索引
+
+- [迁移记录](docs/haoyida/MIGRATION.md)：切换决策、部署事实、证据和未验证项
+- [需求差距审计 v0.1](docs/haoyida/需求差距审计-v0.1.md)：原生候选 vs 缺口
+- [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
+- [备份恢复演练](docs/haoyida/备份恢复演练-20261225.md)
+- [销售订单合成冒烟](docs/haoyida/合成业务冒烟-销售订单-20261225.md)
+- [采购入库合成冒烟](docs/haoyida/合成业务冒烟-采购入库-20261225.md)
+- [付款收款闭环](docs/haoyida/付款收款闭环-20261225.md)
+- [华夏ERP开发站部署模板](deploy/haoyida/README.md)
+
+## 已知限制（上线前必须处理）
+
+- 原始上游依赖较旧（Spring Boot 2.0 / Fastjson 1.2.83 等），密码哈希仍为 MD5；
+  未完成安全审计。
+- 多公司独立核算/合并、客户信用/账期、库存预留、订单毛利、物流、异地备份等缺口
+  多数尚未实现或未验证。
+- 原生 seed 当前库存与期初库存表不一致；供应商静态 `allNeedPay` 字段与对账单并非同一
+  口径。详见各实测文档。
+- 客户价 API 还没有管理页、细粒度权限、审批或保存端价格校验。
+
+## 开源发布
+
+本分支尚未获得 GitHub 写权限进行推送（本地 commit 已准备）。发布前应保留原始
+`LICENSE`、原作者署名及本仓库的实测限制，不提交任何实际密码、数据库导出或私有业务数据。
