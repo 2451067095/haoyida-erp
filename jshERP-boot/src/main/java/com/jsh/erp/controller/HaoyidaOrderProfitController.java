@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -59,6 +61,21 @@ public class HaoyidaOrderProfitController {
                     body.getBigDecimal("deliveryFee"), body.getBigDecimal("packagingFee"),
                     body.getBigDecimal("commission"), body.getBigDecimal("giftCost"),
                     body.getBigDecimal("otherDirectFee")));
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
+    @GetMapping("/by-customer")
+    public Map<String, Object> byCustomer(@RequestParam(required = false) String beginDate,
+                                          @RequestParam(required = false) String endDate) throws Exception {
+        User user = requireTenantUser();
+        try {
+            LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
+            LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
+            return result(200, "OK", orderProfitService.summaryByCustomer(user.getTenantId(), begin, end));
+        } catch (DateTimeParseException e) {
+            return result(400, "日期必须为YYYY-MM-DD", null);
         } catch (IllegalArgumentException e) {
             return result(400, e.getMessage(), null);
         }

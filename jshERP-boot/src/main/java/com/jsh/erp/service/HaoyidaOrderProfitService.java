@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Date;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,6 +127,100 @@ public class HaoyidaOrderProfitService {
         result.put("finalNetProfit", false);
         result.put("profitScope", "订单贡献利润（非企业最终净利润）");
         result.put("formulaVersion", "v0.1");
+        return result;
+    }
+
+    /**
+     * Read-only contribution-profit overview by customer for non-deleted sales-out
+     * bills in an optional inclusive date range. Native sale-out lines provide
+     * revenue and purchase_unit_price * basic_number cost; persisted enabled
+     * order-cost rows provide direct fees. This is not a final net-profit report.
+     */
+    public Map<String, Object> summaryByCustomer(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("仅租户账号可用");
+        }
+        LocalDate begin = beginDate == null ? LocalDate.of(1990, 1, 1) : beginDate;
+        LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        if (end.isBefore(begin)) {
+            throw new IllegalArgumentException("endDate 不能早于 beginDate");
+        }
+        String sql = "SELECT h.organ_id AS customerId, s.supplier AS customerName, " +
+                "COUNT(DISTINCT h.id) AS salesOutCount, " +
+                "COALESCE(SUM(h.discount_last_money),0) AS netSalesAmount, " +
+                "COALESCE(SUM(x.cost),0) AS productCost, " +
+                "COALESCE(SUM(x.tax),0) AS taxAmount, " +
+                "COALESCE(SUM(x.missing),0) AS missingCostLines, " +
+                "COALESCE(SUM(f.fees),0) AS storedDirectFees " +
+                "FROM jsh_depot_head h " +
+                "JOIN (SELECT header_id, " +
+                "SUM(COALESCE(purchase_unit_price,0)*basic_number) cost, SUM(COALESCE(tax_money,0)) tax, " +
+                "SUM(CASE WHEN basic_number>0 AND (purchase_unit_price IS NULL OR purchase_unit_price<=0) THEN 1 ELSE 0 END) missing " +
+                "FROM jsh_depot_item WHERE tenant_id=? AND IFNULL(delete_flag,'0')<>'1' GROUP BY header_id) x ON x.header_id=h.id " +
+                "LEFT JOIN (SELECT sales_out_id, SUM(CASE WHEN enabled=1 THEN amount ELSE 0 END) fees " +
+                "FROM jsh_haoyida_order_cost WHERE tenant_id=? GROUP BY sales_out_id) f ON f.sales_out_id=h.id " +
+                "LEFT JOIN jsh_supplier s ON s.id=h.organ_id AND s.tenant_id=h.tenant_id " +
+                "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
+                "AND h.oper_time>=? AND h.oper_time<? GROUP BY h.organ_id, s.supplier ORDER BY h.organ_id";
+        List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId, tenantId, tenantId,
+                Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        BigDecimal totalNet = BigDecimal.ZERO;
+        BigDecimal totalCost = BigDecimal.ZERO;
+        BigDecimal totalFees = BigDecimal.ZERO;
+        BigDecimal totalTax = BigDecimal.ZERO;
+        long totalCount = 0;
+        long totalMissing = 0;
+        for (Map<String, Object> r : raw) {
+            BigDecimal net = decimal(r.get("netSalesAmount"));
+            BigDecimal cost = decimal(r.get("productCost"));
+            BigDecimal fees = decimal(r.get("storedDirectFees"));
+            BigDecimal gross = net.subtract(cost);
+            BigDecimal contribution = gross.subtract(fees);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("customerId", ((Number) r.get("customerId")).longValue());
+            row.put("customerName", r.get("customerName"));
+            row.put("salesOutCount", ((Number) r.get("salesOutCount")).longValue());
+            row.put("netSalesAmount", net);
+            row.put("productCost", cost);
+            row.put("productGrossProfit", gross);
+            row.put("grossMarginPercent", net.signum() == 0 ? null
+                    : gross.multiply(new BigDecimal("100")).divide(net, 2, RoundingMode.HALF_UP));
+            row.put("storedDirectFees", fees);
+            row.put("contributionProfit", contribution);
+            row.put("taxAmount", decimal(r.get("taxAmount")));
+            long missing = ((Number) r.get("missingCostLines")).longValue();
+            row.put("missingCostLines", missing);
+            row.put("costDataMissing", missing > 0);
+            rows.add(row);
+            totalNet = totalNet.add(net);
+            totalCost = totalCost.add(cost);
+            totalFees = totalFees.add(fees);
+            totalTax = totalTax.add(decimal(r.get("taxAmount")));
+            totalCount += ((Number) r.get("salesOutCount")).longValue();
+            totalMissing += missing;
+        }
+        BigDecimal totalGross = totalNet.subtract(totalCost);
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("salesOutCount", totalCount);
+        totals.put("netSalesAmount", totalNet);
+        totals.put("productCost", totalCost);
+        totals.put("productGrossProfit", totalGross);
+        totals.put("grossMarginPercent", totalNet.signum() == 0 ? null
+                : totalGross.multiply(new BigDecimal("100")).divide(totalNet, 2, RoundingMode.HALF_UP));
+        totals.put("storedDirectFees", totalFees);
+        totals.put("contributionProfit", totalGross.subtract(totalFees));
+        totals.put("taxAmount", totalTax);
+        totals.put("missingCostLines", totalMissing);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("beginDate", begin.toString());
+        result.put("endDate", end.toString());
+        result.put("groupBy", "customer");
+        result.put("rows", rows);
+        result.put("totals", totals);
+        result.put("finalNetProfit", false);
+        result.put("profitScope", "按客户的订单贡献利润汇总（非企业最终净利润）");
+        result.put("note", "所有未删除销售出库（含草稿）按日期范围汇总；直接费只含已启用持久化费用，未传/未存的手工费用不计");
         return result;
     }
 
