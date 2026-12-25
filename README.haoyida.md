@@ -4,6 +4,7 @@
 的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
 **Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
 公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
+开发预发布：[v0.1-dev-preview](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview)（不是生产版）。
 
 ## 当前状态（2026-12-25）
 
