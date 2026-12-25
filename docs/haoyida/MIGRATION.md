@@ -160,3 +160,8 @@ HTTPS、生产域名、权限矩阵、安全扫描、并发/压力、MySQL 8.0.2
 - 扩展表加入后已复验：新备份 `20261225-round17` 恢复临时库 `RESTORE_OK tables=34`
   （上游32+扩展2），扩展价/账期表1/1、depot_item 10/10、account_head 3/3；
   并重新跑通 `SMOKE_OK login=jsh user=耗易达管理员 materials=9 units=4 health=UP`。
+- 销售退货实测：`XSTH00000000690`（id287，退货1件14元，关联XSCK00000000684）审核后，
+  商品619库存0→1、客户58应收500→486，`returnDebtMoney=14`。
+  记录一个合成 payload 错误：首用 discountLastMoney=-14 导致应收反增到514（原生SQL
+  是减 returnDebt，不是bug）；改成正数14后正常。详见
+  [销售退货实测-20261225.md](销售退货实测-20261225.md)。
