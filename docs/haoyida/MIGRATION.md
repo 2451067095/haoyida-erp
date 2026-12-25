@@ -153,3 +153,6 @@
 副本、加密归档、完整 runtime-files 的从零重建、定时任务或告警。**未做**：重启速度优化、
 HTTPS、生产域名、权限矩阵、安全扫描、并发/压力、MySQL 8.0.24 精准复现、旧 ERPNext 数据
 迁入（没有把旧平台交易数据导入；如要迁，先重新确认数据范围和映射）。
+- 扩展表加入后已复验：新备份 `20261225-round17` 恢复临时库 `RESTORE_OK tables=34`
+  （上游32+扩展2），扩展价/账期表1/1、depot_item 10/10、account_head 3/3；
+  并重新跑通 `SMOKE_OK login=jsh user=耗易达管理员 materials=9 units=4 health=UP`。
