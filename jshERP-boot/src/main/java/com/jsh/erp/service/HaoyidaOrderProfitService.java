@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,9 @@ public class HaoyidaOrderProfitService {
         BigDecimal netRevenue = decimal(h.get("discount_last_money"));
         Map<String, Object> costRow = jdbcTemplate.queryForMap(
                 "SELECT COALESCE(SUM(purchase_unit_price * basic_number),0) AS productCost, " +
-                        "COALESCE(SUM(tax_money),0) AS taxAmount, COALESCE(SUM(basic_number),0) AS totalBasicQuantity " +
+                        "COALESCE(SUM(tax_money),0) AS taxAmount, COALESCE(SUM(basic_number),0) AS totalBasicQuantity, " +
+                        "COALESCE(SUM(CASE WHEN basic_number>0 AND (purchase_unit_price IS NULL OR purchase_unit_price<=0) " +
+                        "THEN 1 ELSE 0 END),0) AS missingCostLines " +
                         "FROM jsh_depot_item WHERE header_id=? AND tenant_id=? AND IFNULL(delete_flag,'0')<>'1'",
                 headerId, tenantId);
         Map<String, Object> result = calculate(netRevenue, decimal(costRow.get("productCost")),
@@ -53,8 +56,20 @@ public class HaoyidaOrderProfitService {
         result.put("salesOutId", headerId);
         result.put("number", h.get("number"));
         result.put("customerId", h.get("customerId") == null ? null : ((Number) h.get("customerId")).longValue());
-        result.put("taxAmount", decimal(costRow.get("taxAmount")));
+        BigDecimal taxAmount = decimal(costRow.get("taxAmount"));
+        BigDecimal missingCostLines = decimal(costRow.get("missingCostLines"));
+        List<String> warnings = new ArrayList<>();
+        if (taxAmount.signum() > 0) {
+            warnings.add("存在税额；v0.1未做税务口径确认，仅按discount_last_money展示净收入及taxAmount");
+        }
+        if (missingCostLines.signum() > 0) {
+            warnings.add("有" + missingCostLines.stripTrailingZeros().toPlainString()
+                    + "行采购单价缺失或为0，商品毛利可能高估");
+        }
+        result.put("taxAmount", taxAmount);
         result.put("totalBasicQuantity", decimal(costRow.get("totalBasicQuantity")));
+        result.put("missingCostLines", missingCostLines);
+        result.put("warnings", warnings);
         result.put("nativeOtherMoneyNotAutoDeducted", decimal(h.get("other_money")));
         result.put("nativeDiscountMoneyNotDoubleDeducted", decimal(h.get("discount_money")));
         return result;
