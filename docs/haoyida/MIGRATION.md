@@ -235,6 +235,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   未做全量原生授权审计，仍缺RBAC；详见[原生用户管理接口授权加固-20261225.md](原生用户管理接口授权加固-20261225.md)。
 - 预发布preview.5已发布（Pre-release）：tag指向`72b7699b`，包含送货单/权限/PBKDF2/
   resetPwd修复；NO-GO不变。记录在[开源发布准备](开源发布准备-20261225.md)。
+- 角色管理写接口加固：role add/update/delete/deleteBatch/batchSetStatus加管理员守卫；
+  test123调用batchSetStatus返回403，jsh哈希/test123状态已恢复、管理员冒烟通过。
+  其余原生权限/配置接口仍未全量审计。
 - 密码升级已接入普通登录：迁移005扩password列至255；jsh首次MD5登录升级为PBKDF2（87字符），
   二次PBKDF2登录通过、错密码拒绝；test123改密旧密码失败/新密码成功且已恢复原hash/status。
   微信绑定保留MD5、仍无HTTPS/限速；详见[密码存储升级-方案-v0.1.md](密码存储升级-方案-v0.1.md)。
