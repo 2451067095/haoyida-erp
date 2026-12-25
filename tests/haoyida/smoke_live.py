@@ -95,8 +95,11 @@ def main():
     assert "openOrderAmount" in credit["data"], credit
     assert profit["code"] == 200 and profit["data"]["contributionProfit"] == 60, profit
     assert profit["data"]["finalNetProfit"] is False, profit
+    summary = call("/haoyida/order-profit/summary?groupBy=month", token=token)
+    assert summary["code"] == 200 and isinstance(summary["data"]["rows"], list), summary
+    assert summary["data"]["totals"]["salesOutCount"] >= 1, summary
 
-    print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK" % (
+    print("SMOKE_OK login=%s user=%s materials=%s units=%s health=%s extensions=OK profitSummary=OK" % (
         session_user["loginName"], session_user["username"],
         materials["data"]["total"], units["data"]["total"], health["status"]))
 
