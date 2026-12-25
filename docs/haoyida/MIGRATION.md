@@ -1,0 +1,103 @@
+# 耗易达 ERP：从 ERPNext 切换到华夏ERP（jshERP）
+
+日期：2026-12-25。状态：**迁移第 1 阶段（平台切换/可登录开发站）已完成；需求功能尚未逐项移植。**
+本文记录的事实以实际检查为准，不表示所有需求已在华夏ERP实现或通过。
+
+## 上游与许可
+
+- 上游：[jishenghua/jshERP](https://github.com/jishenghua/jshERP)，现名管伊佳ERP（原名华夏ERP）。
+- 采用 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`（2026-12-24，pom 版本 `3.6-SNAPSHOT`）；
+  最新 GitHub Release 是更早的 `v3.5`，本开发站以该 `master` 源码构建。
+- 仓库 `LICENSE` 为 **Apache License 2.0**，README 也明确“100%开源，遵守 Apache-2.0协议，企业可以商用”。
+  上游 LICENSE、README 未改动；后续我们新增的代码保持同样许可并注明基于该上游。
+- 技术栈：Spring Boot 2.0.0、MyBatis(-Plus)、JDK 8、Vue 2.7.16、Ant Design Vue 1.5.2、MySQL、Redis、Nginx。
+
+## 旧 ERPNext 的处理（已执行）
+
+按用户 2026-12-25 的直接授权，旧平台不再作为开发/运行目标：
+
+- 旧 ERPNext 的 15 个 dev/QA 容器、`hyd_dev_*`/`hyd_qa_*` 卷与网络、`hyd-dev-local` 镜像及其
+  旧 Frappe/ERPNext 镜像/缓存已停止并删除；Docker prune 回收 1.766GB。
+- VM 上的 `/home/erp/hyd-dev`、`~/hyd-shared`、`git/haoyida-erp.git`、旧 state、旧备份包已删除；
+  `hyd-lan` 的 80 端口代理停用并禁用；新 Nginx 接管 80。
+- 本地 `D:\CodexWork\haoyida-erp` 活动仓库已删除。为防不可恢复损失，只保留了一个本地退役归档
+  `D:\CodexWork\_archive\haoyida-erp-erpnext-retired-20261225.tar.gz`（不属于新仓库，未上传）。
+- 需求原文 `REQUIREMENTS.md` 与协作约定 `DEEPSEEK.md` 已复制到本目录，作为继续开发的业务依据。
+  旧实现（Python/Frappe JS）不迁移到新仓库；需要时只按需求在新平台重做，不把旧代码当作新平台实现。
+
+## 开发/验证站（已部署，合成测试数据）
+
+- 内网入口：`http://192.168.1.106/`（仅当前内网开发验证，不宣称生产就绪）。
+- 租户用户 `jsh` 已改为强随机密码；只保留该管理员用于开发联调（显示名“耗易达管理员”）。
+  种子用户 `admin` 的初始密码也已重置为强随机密码；`test123` 已封禁。全部随机密码只在
+  VM 的 `/opt/huaxia/application.yml`（600）和本地不复用的临时记录中，**未写入仓库或本文**。
+- 合成公司名已从“公司test”改为“耗易达模拟商贸甲”。测试数据是 **jshERP 原始种子数据**，
+  并未导入旧 ERPNext 的合成单据，也不是生产账套。
+- 后端：`/opt/huaxia/jshERP.jar`，systemd 单元 `huaxia-backend.service`，JDK8，`127.0.0.1:9999`；
+  配置 `/opt/huaxia/application.yml`（600），MySQL 专用最小权限用户 `jsh_app@localhost`。
+- MySQL：Ubuntu 26.04 的 `mysql-server` **8.4.13**，数据库 `jsh_erp` 导入上游 `jsh_erp.sql` 32 张表；
+  Redis **8.0.5** 设 requirepass，只监听本机默认端口；Nginx 1.28.3 提供 Vue `dist` 并反代
+  `/jshERP-boot/` 到 9999。MySQL/Redis 端口未向 LAN 开放。
+- 构建记录：Temurin JDK8u514 + Maven 3.8.6 `mvn -DskipTests package` 成功；
+  Node 20.17.0 / npm 10.8.2 `npm install` 后 `npm run build` 成功（需
+  `NODE_OPTIONS=--openssl-legacy-provider` 配合旧 Webpack）；生成 Vue `dist` 与 fat jar。
+  Maven 使用可访问的国内镜像才完成依赖解析。Windows 的 D: 盘上 JDK8 报 target 目录“拒绝访问”，
+  改用 C: 工作副本构建成功；这是本机环境现象，不作为项目已解决项。
+- 健康验证：`GET /` 200、`/jshERP-boot/doc.html` 200；通过登录页真实验证码完成浏览器登录，
+  跳转 `/dashboard/analysis`，页面出现“首页/零售管理/采购管理/销售管理/仓库管理/财务管理/
+  报表查询/商品管理/基础资料/系统管理”和中文仪表盘；非登录态未当作已验证。
+- **风险/未验**：第一次启动日志为 `Started ErpApplication in 756.253 seconds`，启动阶段 JVM
+  高 CPU；尚未测重启耗时、是否偶发卡顿、长期运行稳定性。MySQL 8.4 / Redis 8 高于上游推荐
+  8.0.24 / 6.2.1，只是本轮在 Ubuntu 26.04 上跑通种子/登录，不表示兼容性全部验证。
+  仍使用上游默认 Fastjson 1.2.83、Spring Boot 2.0 等旧依赖；生产前必须做安全审计与升级评估。
+
+## 需求迁移对照（现状 → 下一步）
+
+上游页面/源码现有模块：零售、采购、销售、仓库、财务、报表、商品、基础资料、系统管理。
+数据库已有客户/供应商、仓库、商品、单位、期初库存、单据、收付款、账户、角色、用户、租户等表。
+**模块存在 ≠ 耗易达需求实现或验收通过**；以下全部是从 0 开始的新平台对照，不沿用 ERPNext
+的“已完成”结论。
+
+| 耗易达需求 | 华夏ERP可承接的基础（已有源码） | 当前判定/下一步 |
+|---|---|---|
+| 商品、多规格、多单位、条码、批次序列号 | 商品/单位/属性/多规格/批次序列号等表与菜单存在 | 待逐项用合成样例重新验收单位换算、条码唯一性、期初成本 |
+| 采购订单、入库、供应商价、退货 | 采购管理和供应商基础资料存在 | 待验证多单位取价、部分到货、应付/发票衔接；不能声称已迁移 |
+| 快速开单、客户独立价、客户账期 | 销售/客户/价格相关表存在 | 待检查原生字段是否支持客户级价目、UOM 分项价、信用/账期；缺的按插件模块开发 |
+| 库存、调拨、盘点、可用量/部分履约 | 仓库、库存、出入库菜单存在 | 待检查多仓、调拨、盘点、可用量与预留；原 HYD-026 的验收不继承 |
+| 订单利润、经营费用、老板看板 | 有 dashboard、financial、report 模块 | 待按需求重做订单成本、运费、月结和看板指标 |
+| 打印（送货单/三联/针式连续纸） | bill 页面与打印配置待查 | 重新实测纸张、模板与浏览器打印；原打印结论不迁移 |
+| 中文界面、操作体验 | 默认简体中文、原生菜单为中文 | 新建任何自定义界面必须同时提供中文；不沿用 ERPNext `zh.csv` 补丁 |
+| 数据导入/导出、期初、对账、备份 | 有 SQL 种子和基础导入/报表入口 | 重新设计期初导入校验与回滚，先合成数据后生产；旧 HYD-031 样例不能直接导入 |
+| 多公司/公司间业务、权限分工 | 源码有 `jsh_tenant`（SaaS租户）和角色/用户关系 | **重要差距**：租户不等于集团多公司。需评估公司级隔离、共享主数据、内部交易/抵销；不能假设现成支持 |
+| 开源、可维护 | 上游 Apache-2.0，允许商用 | 建我们自己的公开 fork 和变更记录；见下节 |
+
+下一阶段先做 **需求差距审计**（按 `REQUIREMENTS.md` 一条条落成对照，不再以旧任务号声称完成），
+再选最高价值、可独立验证的小功能以“华夏ERP模块 + 测试 + 中文说明”方式实现。
+
+## GitHub 开源状态（尚未发布）
+
+- 本地新仓库 `D:\CodexWork\huaxia-erp`，当前分支 `feature/haoyida-migration`，`origin` 仍指向上游
+  `https://github.com/jishenghua/jshERP.git`；上游 commit 固定为上面列出的 SHA，便于审计差异。
+- 本机未安装 `gh`，无 `GITHUB_TOKEN`/`GH_TOKEN`，没有 GitHub SSH 私钥或凭据管理器登录；验证
+  `ssh -T git@github.com` 得到 `Permission denied (publickey)`。因此**还没有创建公开仓库、fork、
+  push 或 PR，也没有任何“已开源”链接**。
+- 需要用户提供可写入的 GitHub 仓库（如 `owner/repo`）及可撤销的写权限（PAT/GitHub App 或
+  在本机完成 `gh auth login`），或在 GitHub 网页创建 fork 后给出可推送地址。
+- 准备好以后：把本分支提交推到公开 fork → 补 README/迁移与许可说明 → 在 PR/Release 里逐项写明
+  哪些是上游已有、哪些是我们的改动和测试；未经用户授权不推送任何私有业务数据或密码文件。
+
+## 部署摘要（不含密码，供复现）
+
+1. 用 JDK8/Maven 构建 `jshERP-boot` 得 fat jar；用 Node20 构建 `jshERP-web/dist`。
+2. Ubuntu 安装 `mysql-server redis-server nginx openjdk-8-jre-headless`；建专用数据库用户；
+   导入 `jshERP-boot/docs/jsh_erp.sql`；配置强随机数据库/Redis 密码。
+3. 复制 jar 到 `/opt/huaxia/jshERP.jar`、前端 dist 到 `/opt/huaxia/frontend/`；
+   `application.yml` 用独立 600 文件，JDBC URL 增加 `allowPublicKeyRetrieval=true`（适配本机
+   MySQL 8.4 默认 `caching_sha2_password`）；创建上传/导出/临时/日志目录并交给运行用户。
+4. systemd 运行 Java（`-Xms256m -Xmx1024m`），Nginx 80 服务静态文件并反代
+   `/jshERP-boot/` → `http://127.0.0.1:9999/jshERP-boot/`，使用 history fallback `/index.html`。
+5. 登录页验证码由 `/jshERP-boot/user/randomImage` 生成并保存在 Redis `captcha_codes:<uuid>`；
+   验证登录用真实验证码，不关闭 `checkcode_flag` 来走捷径。
+
+**未做**：备份/恢复演练、重启速度优化、HTTPS、生产域名、权限矩阵、安全扫描、并发/压力、
+MySQL 8.0.24 精准复现、旧 ERPNext 数据迁入（没有把旧平台交易数据导入；如要迁，先重新确认数据范围和映射）。
