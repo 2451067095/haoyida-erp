@@ -50,6 +50,10 @@
   正常 `randomImage` 验证码 → 登录拿 token → `getUserSession` 身份一致 → 读商品/单位列表
   （9/4）→ 健康端点 UP；输出 `SMOKE_OK login=jsh user=耗易达管理员 materials=9 units=4 health=UP`。
   它只读，不创建业务单据，不能替代业务流程/权限/财务验收。
+- 首张合成业务单据已通过原生 API 创建并回读：销售订单 `XSDD00000000674`（id 277），
+  客户1、1 件衣服、单价 14、税率 12%、税额 1.68、状态 0（未审核）；明细见
+  [合成业务冒烟-销售订单-20261225.md](合成业务冒烟-销售订单-20261225.md)。
+  **仅创建+回读；未审核、未出库、未收款，库存/财务未验证。**
 - 首批代码改动：新增匿名 liveness 探针 `GET /jshERP-boot/haoyida/health`（只报进程存活，
   不连库/不泄露数据），并在 `LogCostFilter` 的免登录白名单中精确加入该路径。
   `HaoyidaHealthControllerTest` 通过 Spring MVC standalone 验证 JSON（1 测试通过）；
