@@ -89,6 +89,33 @@
         <tbody id="cRows"></tbody>
       </table>
     </section>
+    <section class="wide">
+      <h2>企业经营期间费用</h2>
+      <p class="muted">登记企业期间费用（仅租户管理员可写）；与订单直接费用分开保存，
+        不与订单贡献利润相减，不是企业最终净利润。无审批/凭证/分摊。</p>
+      <div>
+        <label>查询起<input id="oFrom" type="date" value="2026-12-01"></label>
+        <label>查询止<input id="oTo" type="date" value="2026-12-31"></label>
+        <label>发生日<input id="oDate" type="date" value="2026-12-25"></label>
+        <label>类别<select id="oCategory">
+          <option value="salary">工资</option><option value="promotion">地推</option>
+          <option value="advertising">广告推广</option><option value="warehouse_rent">仓库租金</option>
+          <option value="utilities">水电</option><option value="vehicle">车辆</option>
+          <option value="delivery">配送</option><option value="office">办公</option>
+          <option value="sample">样品</option><option value="courier">快递</option>
+          <option value="other">其他</option></select></label>
+        <label>金额<input id="oAmount" type="number" step="0.000001" min="0" value="0"></label>
+        <label>备注<input id="oRemark" type="text" maxlength="200" value=""></label>
+      </div>
+      <button id="oSave">登记期间费用</button>
+      <button id="oLoad" class="secondary">查询期间汇总</button>
+      <div id="oMsg" class="msg"></div>
+      <div id="oSummary" class="muted"></div>
+      <table>
+        <thead><tr><th>日期</th><th>类别</th><th>金额</th><th>备注</th></tr></thead>
+        <tbody id="oRows"></tbody>
+      </table>
+    </section>
     <section>
       <h2>客户信用与账期</h2>
     <p class="muted">信用限额检查未结销售订单与新增/增额销售出库；未结订单为草稿、已审核或部分履约。
@@ -161,6 +188,8 @@
   function num(id) { return Number(document.getElementById(id).value); }
   function text(id) { return document.getElementById(id).value.trim(); }
   var costNames = {delivery:'配送', packaging:'包装', commission:'业务员提成', gift:'赠品', other:'其它直接费用'};
+  var expenseNames = {salary:'工资', promotion:'地推', advertising:'广告推广', warehouse_rent:'仓库租金',
+    utilities:'水电', vehicle:'车辆', delivery:'配送', office:'办公', sample:'样品', courier:'快递', other:'其他'};
   async function loadPrices() {
     var res = await request('/haoyida/customer-price/list');
     var rows = res.data || [];
@@ -186,10 +215,25 @@
         '</td><td>' + esc(r.enabled) + '</td><td>' + esc(r.remark || '') + '</td></tr>';
     }).join('') : '<tr><td colspan="4">该销售出库暂无直接费用</td></tr>';
   }
+  async function loadOpex() {
+    var q = '?beginDate=' + encodeURIComponent(text('oFrom')) + '&endDate=' + encodeURIComponent(text('oTo'));
+    var pair = await Promise.all([
+      request('/haoyida/operating-expense/list' + q),
+      request('/haoyida/operating-expense/summary' + q)
+    ]);
+    var rows = pair[0].data || [];
+    document.getElementById('oRows').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + esc(r.expenseDate) + '</td><td>' + esc(expenseNames[r.category] || r.category) +
+        '</td><td>' + esc(r.amount) + '</td><td>' + esc(r.remark || '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="4">该日期范围暂无期间费用</td></tr>';
+    var s = pair[1].data || {};
+    document.getElementById('oSummary').textContent = '期间费用合计 ' + s.totalAmount + '；共 ' + s.rowCount +
+      ' 条；与订单直接费用分开，不与订单贡献利润相减，非企业最终净利润';
+  }
   async function refresh() {
     if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
     document.getElementById('loginNotice').hidden = true;
-    try { await Promise.all([loadPrices(), loadTerms(), loadCosts()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
     catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
   }
   document.getElementById('pSave').onclick = async function () {
@@ -248,6 +292,18 @@
       document.getElementById('cProfitBox').textContent = line;
       msg('cMsg', '利润测算完成（订单贡献利润，不是企业最终净利润）', 'ok');
     } catch (e) { msg('cMsg', '测算失败：' + e.message, 'err'); }
+  };
+  document.getElementById('oLoad').onclick = async function () {
+    try { await loadOpex(); msg('oMsg', '已刷新期间费用列表与汇总', 'ok'); }
+    catch (e) { msg('oMsg', '查询失败：' + e.message, 'err'); }
+  };
+  document.getElementById('oSave').onclick = async function () {
+    try {
+      await request('/haoyida/operating-expense/save', {method: 'POST', body: {
+        expenseDate: text('oDate'), category: text('oCategory'), amount: num('oAmount'), remark: text('oRemark')
+      }});
+      msg('oMsg', '期间费用已登记（未与订单利润相减）', 'ok'); await loadOpex();
+    } catch (e) { msg('oMsg', '登记失败：' + e.message, 'err'); }
   };
   window.addEventListener('DOMContentLoaded', refresh);
 })();

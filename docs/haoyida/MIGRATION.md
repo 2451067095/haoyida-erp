@@ -215,4 +215,5 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 企业经营费用 v0.1：迁移004新增 `jsh_haoyida_operating_expense`；`/haoyida/operating-expense/list|summary|save`
   手工登记企业期间费用；实测salary1000+rent500+advertising200，2026-12合计1700/3行；
   不与订单贡献利润相减、finalNetProfit=false；非法类别/负金额400。
-  无审批/凭证/分摊/UI。详见[企业经营费用-v0.1.md](企业经营费用-v0.1.md)。
+  无审批/凭证/分摊；独立最小管理页后有期间费用区，Playwright验证1700/3条汇总、
+  0元拒绝、临时1元登记后清理。详见[企业经营费用-v0.1.md](企业经营费用-v0.1.md)。
