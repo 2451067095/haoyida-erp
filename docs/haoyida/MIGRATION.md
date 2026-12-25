@@ -77,6 +77,8 @@
   [客户信用与账期-v0.1.md](客户信用与账期-v0.1.md)。
   新增只读 `customer-term/credit-status`，实测客户58 `outstanding=500, creditLimit=500,
   availableCredit=0, overLimit=false`。
+  随后补了**编辑既有销售出库的增量检查**：把500改为600被50991拒绝、降到400允许并同步应收、
+  3秒后恢复500成功；快速重提曾被原生8500032防重复提交拦截（非信用错误）。仍无并发锁。
 - 首批代码改动：新增匿名 liveness 探针 `GET /jshERP-boot/haoyida/health`（只报进程存活，
   不连库/不泄露数据），并在 `LogCostFilter` 的免登录白名单中精确加入该路径。
   `HaoyidaHealthControllerTest` 通过 Spring MVC standalone 验证 JSON（1 测试通过）；

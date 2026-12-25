@@ -1361,6 +1361,23 @@ public class DepotHeadService {
         }
         //获取之前的关联单据信息
         DepotHead preDepotHead = getDepotHead(depotHead.getId());
+        // HaoyiDa v0.1: an edit that increases a sales-out's credit must also fit the limit.
+        if (BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
+                && BusinessConstants.SUB_TYPE_SALES.equals(depotHead.getSubType())
+                && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            BigDecimal oldDebt = BigDecimal.ZERO;
+            if (preDepotHead != null
+                    && BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(preDepotHead.getType())
+                    && BusinessConstants.SUB_TYPE_SALES.equals(preDepotHead.getSubType())
+                    && depotHead.getOrganId().equals(preDepotHead.getOrganId())) {
+                oldDebt = getDebtByBill(preDepotHead);
+            }
+            BigDecimal increase = getDebtByBill(depotHead).subtract(oldDebt);
+            if (increase.compareTo(BigDecimal.ZERO) > 0) {
+                haoyidaCustomerTermService.checkCreditForSale(
+                        userInfo.getTenantId(), depotHead.getOrganId(), increase);
+            }
+        }
         //获取之前的会员id
         Long preOrganId = getDepotHead(depotHead.getId()).getOrganId();
         String subType = depotHead.getSubType();
