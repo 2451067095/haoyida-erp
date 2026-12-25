@@ -4,7 +4,11 @@ import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.base.BaseController;
 import com.jsh.erp.base.TableDataInfo;
 import com.jsh.erp.datasource.entities.PlatformConfig;
+import com.jsh.erp.datasource.entities.User;
+import com.jsh.erp.exception.BusinessRunTimeException;
 import com.jsh.erp.service.PlatformConfigService;
+import com.jsh.erp.service.RedisService;
+import com.jsh.erp.service.UserService;
 import com.jsh.erp.utils.BaseResponseInfo;
 import com.jsh.erp.utils.Constants;
 import com.jsh.erp.utils.ErpInfo;
@@ -35,6 +39,10 @@ public class PlatformConfigController extends BaseController {
 
     @Resource
     private PlatformConfigService platformConfigService;
+    @Resource
+    private UserService userService;
+    @Resource
+    private RedisService redisService;
 
     @GetMapping(value = "/info")
     @ApiOperation(value = "根据id获取信息")
@@ -62,6 +70,7 @@ public class PlatformConfigController extends BaseController {
     @PostMapping(value = "/add")
     @ApiOperation(value = "新增")
     public String addResource(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int insert = platformConfigService.insertPlatformConfig(obj, request);
         return returnStr(objectMap, insert);
@@ -70,6 +79,7 @@ public class PlatformConfigController extends BaseController {
     @PutMapping(value = "/update")
     @ApiOperation(value = "修改")
     public String updateResource(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int update = platformConfigService.updatePlatformConfig(obj, request);
         return returnStr(objectMap, update);
@@ -78,6 +88,7 @@ public class PlatformConfigController extends BaseController {
     @DeleteMapping(value = "/delete")
     @ApiOperation(value = "删除")
     public String deleteResource(@RequestParam("id") Long id, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int delete = platformConfigService.deletePlatformConfig(id, request);
         return returnStr(objectMap, delete);
@@ -86,6 +97,7 @@ public class PlatformConfigController extends BaseController {
     @DeleteMapping(value = "/deleteBatch")
     @ApiOperation(value = "批量删除")
     public String batchDeleteResource(@RequestParam("ids") String ids, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int delete = platformConfigService.batchDeletePlatformConfig(ids, request);
         return returnStr(objectMap, delete);
@@ -201,6 +213,7 @@ public class PlatformConfigController extends BaseController {
     @ApiOperation(value = "根据platformKey更新platformValue")
     public String updatePlatformConfigByKey(@RequestBody JSONObject object,
                                             HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         String platformKey = object.getString("platformKey");
         String platformValue = object.getString("platformValue");
@@ -209,6 +222,21 @@ public class PlatformConfigController extends BaseController {
             return returnJson(objectMap, ErpInfo.OK.name, ErpInfo.OK.code);
         } else {
             return returnJson(objectMap, ErpInfo.ERROR.name, ErpInfo.ERROR.code);
+        }
+    }
+
+    private void requireTenantAdministrator(HttpServletRequest request) throws Exception {
+        Object userIdObj = redisService.getObjectFromSessionByKey(request, "userId");
+        if (userIdObj == null) {
+            throw new BusinessRunTimeException(403, "请先登录");
+        }
+        Long currentUserId = Long.parseLong(userIdObj.toString());
+        User currentUser = userService.getUser(currentUserId);
+        boolean tenantAdmin = currentUser != null && currentUser.getId() != null
+                && (currentUser.getId().equals(currentUser.getTenantId())
+                || Long.valueOf(0L).equals(currentUser.getTenantId()));
+        if (!tenantAdmin) {
+            throw new BusinessRunTimeException(403, "仅租户管理员可管理平台参数");
         }
     }
 
