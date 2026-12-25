@@ -75,6 +75,8 @@
   结清后500应收（正好等于额度）允许、再14被拒。**尚未覆盖订单/编辑/并发，
   也没有管理页、逾期清单、催收/审批或账龄规则。**详见
   [客户信用与账期-v0.1.md](客户信用与账期-v0.1.md)。
+  新增只读 `customer-term/credit-status`，实测客户58 `outstanding=500, creditLimit=500,
+  availableCredit=0, overLimit=false`。
 - 首批代码改动：新增匿名 liveness 探针 `GET /jshERP-boot/haoyida/health`（只报进程存活，
   不连库/不泄露数据），并在 `LogCostFilter` 的免登录白名单中精确加入该路径。
   `HaoyidaHealthControllerTest` 通过 Spring MVC standalone 验证 JSON（1 测试通过）；

@@ -41,6 +41,28 @@ public class HaoyidaCustomerTermController {
         return result(200, "OK", customerTermService.list(user.getTenantId()));
     }
 
+    @GetMapping("/credit-status")
+    public Map<String, Object> creditStatus(@RequestParam Long customerId) throws Exception {
+        User user = requireTenantUser();
+        Map<String, Object> term = customerTermService.get(user.getTenantId(), customerId);
+        BigDecimal outstanding = customerTermService.outstandingReceivable(customerId);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("customerId", customerId);
+        data.put("outstanding", outstanding);
+        if (term == null) {
+            data.put("configured", false);
+            return result(200, "OK", data);
+        }
+        BigDecimal creditLimit = (BigDecimal) term.get("creditLimit");
+        boolean enabled = Boolean.TRUE.equals(term.get("enabled"));
+        data.put("configured", true);
+        data.put("enabled", enabled);
+        data.put("creditLimit", creditLimit);
+        data.put("availableCredit", creditLimit.subtract(outstanding));
+        data.put("overLimit", outstanding.compareTo(creditLimit) > 0);
+        return result(200, "OK", data);
+    }
+
     @GetMapping("/due-date")
     public Map<String, Object> dueDate(@RequestParam Long customerId, @RequestParam String billDate) throws Exception {
         User user = requireTenantUser();
