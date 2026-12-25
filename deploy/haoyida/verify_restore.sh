@@ -40,7 +40,7 @@ printf 'RESTORE_OK tables=%s live_db=%s temp_db=%s\n' "${rest_tables}" "${LIVE_D
 for table in jsh_user jsh_role jsh_function jsh_tenant jsh_system_config jsh_unit \
              jsh_depot jsh_supplier jsh_material jsh_material_extend jsh_material_initial_stock \
              jsh_depot_head jsh_depot_item jsh_account_head \
-             jsh_haoyida_customer_price jsh_haoyida_customer_term jsh_log; do
+             jsh_haoyida_customer_price jsh_haoyida_customer_term jsh_haoyida_order_cost jsh_log; do
   orig_n="$(mysql -N -B -e "SELECT COUNT(*) FROM \`${LIVE_DB}\`.\`${table}\`;")"
   rest_n="$(mysql -N -B -e "SELECT COUNT(*) FROM \`${TMP_DB}\`.\`${table}\`;")"
   printf '%-28s live=%s restored=%s\n' "${table}" "${orig_n}" "${rest_n}"

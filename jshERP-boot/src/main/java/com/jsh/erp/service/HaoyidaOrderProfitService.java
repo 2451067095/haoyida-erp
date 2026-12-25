@@ -26,6 +26,9 @@ public class HaoyidaOrderProfitService {
     @Resource
     private JdbcTemplate jdbcTemplate;
 
+    @Resource
+    private HaoyidaOrderCostService orderCostService;
+
     public Map<String, Object> calculateFromSalesOut(Long tenantId, String number,
                                                      BigDecimal deliveryFee, BigDecimal packagingFee,
                                                      BigDecimal commission, BigDecimal giftCost,
@@ -51,8 +54,18 @@ public class HaoyidaOrderProfitService {
                         "THEN 1 ELSE 0 END),0) AS missingCostLines " +
                         "FROM jsh_depot_item WHERE header_id=? AND tenant_id=? AND IFNULL(delete_flag,'0')<>'1'",
                 headerId, tenantId);
+        Map<String, BigDecimal> storedCosts = orderCostService.enabledAmountsByType(tenantId, headerId);
+        BigDecimal storedDelivery = storedCosts.get("delivery");
+        BigDecimal storedPackaging = storedCosts.get("packaging");
+        BigDecimal storedCommission = storedCosts.get("commission");
+        BigDecimal storedGift = storedCosts.get("gift");
+        BigDecimal storedOther = storedCosts.get("other");
         Map<String, Object> result = calculate(netRevenue, decimal(costRow.get("productCost")),
-                deliveryFee, packagingFee, commission, giftCost, otherDirectFee);
+                nonNegative("配送费用", deliveryFee).add(storedDelivery),
+                nonNegative("包装费用", packagingFee).add(storedPackaging),
+                nonNegative("业务员提成", commission).add(storedCommission),
+                nonNegative("赠品成本", giftCost).add(storedGift),
+                nonNegative("其他直接费用", otherDirectFee).add(storedOther));
         result.put("salesOutId", headerId);
         result.put("number", h.get("number"));
         result.put("customerId", h.get("customerId") == null ? null : ((Number) h.get("customerId")).longValue());
@@ -72,6 +85,9 @@ public class HaoyidaOrderProfitService {
         result.put("warnings", warnings);
         result.put("nativeOtherMoneyNotAutoDeducted", decimal(h.get("other_money")));
         result.put("nativeDiscountMoneyNotDoubleDeducted", decimal(h.get("discount_money")));
+        result.put("storedCosts", storedCosts);
+        result.put("storedDirectFees", storedDelivery.add(storedPackaging).add(storedCommission)
+                .add(storedGift).add(storedOther));
         return result;
     }
 
