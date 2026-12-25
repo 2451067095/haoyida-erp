@@ -1,0 +1,82 @@
+package com.jsh.erp.controller;
+
+import com.alibaba.fastjson.JSONObject;
+import com.jsh.erp.datasource.entities.User;
+import com.jsh.erp.service.HaoyidaOrderProfitService;
+import com.jsh.erp.service.UserService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.annotation.Resource;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * HaoyiDa order contribution-profit calculator (read-only v0.1).
+ * It accepts direct-fee estimates from the caller and never posts accounting data.
+ */
+@RestController
+@RequestMapping("/haoyida/order-profit")
+public class HaoyidaOrderProfitController {
+
+    @Resource
+    private HaoyidaOrderProfitService orderProfitService;
+
+    @Resource
+    private UserService userService;
+
+    @GetMapping("/sales-out")
+    public Map<String, Object> fromSalesOut(@RequestParam("number") String number,
+                                            @RequestParam(required = false) BigDecimal deliveryFee,
+                                            @RequestParam(required = false) BigDecimal packagingFee,
+                                            @RequestParam(required = false) BigDecimal commission,
+                                            @RequestParam(required = false) BigDecimal giftCost,
+                                            @RequestParam(required = false) BigDecimal otherDirectFee) throws Exception {
+        User user = requireTenantUser();
+        try {
+            return result(200, "OK", orderProfitService.calculateFromSalesOut(
+                    user.getTenantId(), number, deliveryFee, packagingFee, commission, giftCost, otherDirectFee));
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
+    @PostMapping("/calculate")
+    public Map<String, Object> calculate(@RequestBody JSONObject body) throws Exception {
+        requireTenantUser();
+        try {
+            BigDecimal netRevenue = body.getBigDecimal("netSalesAmount");
+            BigDecimal productCost = body.getBigDecimal("productCost");
+            if (netRevenue == null || productCost == null) {
+                return result(400, "netSalesAmount、productCost 不能为空", null);
+            }
+            return result(200, "OK", orderProfitService.calculate(netRevenue, productCost,
+                    body.getBigDecimal("deliveryFee"), body.getBigDecimal("packagingFee"),
+                    body.getBigDecimal("commission"), body.getBigDecimal("giftCost"),
+                    body.getBigDecimal("otherDirectFee")));
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
+    private User requireTenantUser() throws Exception {
+        User user = userService.getCurrentUser();
+        if (user == null || user.getTenantId() == null) {
+            throw new IllegalArgumentException("仅租户账号可用");
+        }
+        return user;
+    }
+
+    private Map<String, Object> result(int code, String message, Object data) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", code);
+        body.put("msg", message);
+        body.put("data", data);
+        return body;
+    }
+}
