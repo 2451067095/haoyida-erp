@@ -5,7 +5,9 @@ import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.base.BaseController;
 import com.jsh.erp.base.TableDataInfo;
 import com.jsh.erp.datasource.entities.*;
+import com.jsh.erp.exception.BusinessRunTimeException;
 import com.jsh.erp.service.FunctionService;
+import com.jsh.erp.service.RedisService;
 import com.jsh.erp.service.SystemConfigService;
 import com.jsh.erp.service.UserBusinessService;
 import com.jsh.erp.service.UserService;
@@ -47,6 +49,8 @@ public class FunctionController extends BaseController {
 
     @Resource
     private SystemConfigService systemConfigService;
+    @Resource
+    private RedisService redisService;
 
     @GetMapping(value = "/info")
     @ApiOperation(value = "根据id获取信息")
@@ -75,6 +79,7 @@ public class FunctionController extends BaseController {
     @PostMapping(value = "/add")
     @ApiOperation(value = "新增")
     public String addResource(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int insert = functionService.insertFunction(obj, request);
         return returnStr(objectMap, insert);
@@ -83,6 +88,7 @@ public class FunctionController extends BaseController {
     @PutMapping(value = "/update")
     @ApiOperation(value = "修改")
     public String updateResource(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int update = functionService.updateFunction(obj, request);
         return returnStr(objectMap, update);
@@ -91,6 +97,7 @@ public class FunctionController extends BaseController {
     @DeleteMapping(value = "/delete")
     @ApiOperation(value = "删除")
     public String deleteResource(@RequestParam("id") Long id, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int delete = functionService.deleteFunction(id, request);
         return returnStr(objectMap, delete);
@@ -99,9 +106,25 @@ public class FunctionController extends BaseController {
     @DeleteMapping(value = "/deleteBatch")
     @ApiOperation(value = "批量删除")
     public String batchDeleteResource(@RequestParam("ids") String ids, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int delete = functionService.batchDeleteFunction(ids, request);
         return returnStr(objectMap, delete);
+    }
+
+    private void requireTenantAdministrator(HttpServletRequest request) throws Exception {
+        Object userIdObj = redisService.getObjectFromSessionByKey(request, "userId");
+        if (userIdObj == null) {
+            throw new BusinessRunTimeException(403, "请先登录");
+        }
+        Long currentUserId = Long.parseLong(userIdObj.toString());
+        User currentUser = userService.getUser(currentUserId);
+        boolean tenantAdmin = currentUser != null && currentUser.getId() != null
+                && (currentUser.getId().equals(currentUser.getTenantId())
+                || Long.valueOf(0L).equals(currentUser.getTenantId()));
+        if (!tenantAdmin) {
+            throw new BusinessRunTimeException(403, "仅租户管理员可管理功能菜单");
+        }
     }
 
     @GetMapping(value = "/checkIsNameExist")
