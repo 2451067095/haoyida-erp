@@ -718,7 +718,8 @@ public class DepotItemService {
                 //更新当前成本价
                 updateCurrentUnitPrice(depotItem);
                 //更新商品的价格
-                updateMaterialExtendPrice(depotItem.getMaterialExtendId(), depotHead.getSubType(), depotHead.getBillType(), depotItem.getUnitPrice());
+                updateMaterialExtendPrice(depotItem.getMaterialExtendId(), depotHead.getSubType(), depotHead.getBillType(),
+                        depotItem.getUnitPrice(), depotItem.getMaterialId(), depotItem.getMaterialUnit());
             }
             //如果关联单据号非空则更新订单的状态,单据类型：采购入库单、销售出库单、盘点复盘单、其它入库单、其它出库单
             if(BusinessConstants.SUB_TYPE_PURCHASE.equals(depotHead.getSubType())
@@ -982,29 +983,53 @@ public class DepotItemService {
      * @param unitPrice
      */
     @Transactional(value = "transactionManager", rollbackFor = Exception.class)
-    public void updateMaterialExtendPrice(Long meId, String subType, String billType, BigDecimal unitPrice) throws Exception {
+    public void updateMaterialExtendPrice(Long meId, String subType, String billType, BigDecimal unitPrice,
+                                          Long materialId, String materialUnit) throws Exception {
         if(systemConfigService.getUpdateUnitPriceFlag()) {
             if (unitPrice!=null) {
+                // MaterialExtend prices are stored in the default (basic) unit. A document line
+                // may be entered in a box/case unit, so normalize before saving it back.
+                BigDecimal basicUnitPrice = parseBasicUnitPrice(unitPrice, materialId, materialUnit);
                 MaterialExtend materialExtend = new MaterialExtend();
                 materialExtend.setId(meId);
                 if(BusinessConstants.SUB_TYPE_PURCHASE.equals(subType)) {
-                    materialExtend.setPurchaseDecimal(unitPrice);
+                    materialExtend.setPurchaseDecimal(basicUnitPrice);
                 }
                 if(BusinessConstants.SUB_TYPE_SALES.equals(subType)) {
-                    materialExtend.setWholesaleDecimal(unitPrice);
+                    materialExtend.setWholesaleDecimal(basicUnitPrice);
                 }
                 if(BusinessConstants.SUB_TYPE_RETAIL.equals(subType)) {
-                    materialExtend.setCommodityDecimal(unitPrice);
+                    materialExtend.setCommodityDecimal(basicUnitPrice);
                 }
                 //其它入库-生产入库的情况更新采购单价
                 if(BusinessConstants.SUB_TYPE_OTHER.equals(subType)) {
                     if(BusinessConstants.BILL_TYPE_PRODUCE_IN.equals(billType)) {
-                        materialExtend.setPurchaseDecimal(unitPrice);
+                        materialExtend.setPurchaseDecimal(basicUnitPrice);
                     }
                 }
                 materialExtendService.updateMaterialExtend(materialExtend);
             }
         }
+    }
+
+    private BigDecimal parseBasicUnitPrice(BigDecimal unitPrice, Long materialId, String materialUnit) throws Exception {
+        if(unitPrice == null || materialId == null || StringUtil.isEmpty(materialUnit)) {
+            return unitPrice;
+        }
+        Unit unitInfo = materialService.findUnit(materialId);
+        if(unitInfo == null || StringUtil.isEmpty(unitInfo.getName())) {
+            return unitPrice;
+        }
+        if(materialUnit.equals(unitInfo.getOtherUnit()) && unitInfo.getRatio()!=null && unitInfo.getRatio().compareTo(BigDecimal.ZERO)>0) {
+            return unitPrice.divide(unitInfo.getRatio(), 6, BigDecimal.ROUND_HALF_UP);
+        }
+        if(materialUnit.equals(unitInfo.getOtherUnitTwo()) && unitInfo.getRatioTwo()!=null && unitInfo.getRatioTwo().compareTo(BigDecimal.ZERO)>0) {
+            return unitPrice.divide(unitInfo.getRatioTwo(), 6, BigDecimal.ROUND_HALF_UP);
+        }
+        if(materialUnit.equals(unitInfo.getOtherUnitThree()) && unitInfo.getRatioThree()!=null && unitInfo.getRatioThree().compareTo(BigDecimal.ZERO)>0) {
+            return unitPrice.divide(unitInfo.getRatioThree(), 6, BigDecimal.ROUND_HALF_UP);
+        }
+        return unitPrice;
     }
 
     @Transactional(value = "transactionManager", rollbackFor = Exception.class)
