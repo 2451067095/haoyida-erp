@@ -1,5 +1,10 @@
 package com.jsh.erp.service;
 
+import com.jsh.erp.datasource.vo.DepotHeadVo4StatementAccount;
+import com.jsh.erp.constants.BusinessConstants;
+import com.jsh.erp.exception.BusinessRunTimeException;
+import com.jsh.erp.utils.Tools;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +26,10 @@ public class HaoyidaCustomerTermService {
 
     @Resource
     private JdbcTemplate jdbcTemplate;
+
+    @Resource
+    @Lazy
+    private DepotHeadService depotHeadService;
 
     public Map<String, Object> get(Long tenantId, Long customerId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -66,5 +75,61 @@ public class HaoyidaCustomerTermService {
 
     public LocalDate dueDate(LocalDate billDate, int graceDays) {
         return billDate.plusDays(graceDays);
+    }
+
+    /**
+     * Outstanding customer receivable based on the native statement-account query.
+     * This is the same view used by the "待收款客户" dialog, not supplier/info.allNeedPay.
+     */
+    public BigDecimal outstandingReceivable(Long customerId) throws Exception {
+        // The controller layer normally derives allNeed after loading the rows. We
+        // must apply the very same formula here; the raw mapper value is null.
+        String beginTime = Tools.parseDayToTime("1990-01-01", BusinessConstants.DAY_FIRST_TIME);
+        String endTime = Tools.parseDayToTime(LocalDate.now().toString(), BusinessConstants.DAY_LAST_TIME);
+        String[] organArray = depotHeadService.getOrganArray("销售", "");
+        List<DepotHeadVo4StatementAccount> rows = depotHeadService.getStatementAccount(
+                beginTime, endTime, customerId.intValue(), organArray, 1,
+                "客户", "出库", "销售", "入库", "销售退货", "收款", 0, 1000);
+        BigDecimal total = BigDecimal.ZERO;
+        if (rows != null) {
+            for (DepotHeadVo4StatementAccount row : rows) {
+                if (customerId.equals(row.getId())) {
+                    BigDecimal preNeed = row.getBeginNeed().add(row.getPreDebtMoney())
+                            .subtract(row.getPreReturnDebtMoney()).subtract(row.getPreBackMoney());
+                    BigDecimal realDebtMoney = row.getDebtMoney().subtract(row.getReturnDebtMoney());
+                    total = total.add(preNeed.add(realDebtMoney).subtract(row.getBackMoney()));
+                }
+            }
+        }
+        return total;
+    }
+
+    /**
+     * First credit-control slice: check a newly created sale-out against the
+     * customer's enabled credit limit. Terms absent / disabled are not restricted.
+     * A configured limit of zero permits no credit sale.
+     */
+    public void checkCreditForSale(Long tenantId, Long customerId, BigDecimal additionalDebt) throws Exception {
+        if (tenantId == null || customerId == null || additionalDebt == null
+                || additionalDebt.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        Map<String, Object> term = get(tenantId, customerId);
+        if (term == null || !Boolean.TRUE.equals(term.get("enabled"))) {
+            return;
+        }
+        BigDecimal limit = (BigDecimal) term.get("creditLimit");
+        if (limit == null) {
+            return;
+        }
+        BigDecimal outstanding = outstandingReceivable(customerId);
+        BigDecimal after = outstanding.add(additionalDebt);
+        if (after.compareTo(limit) > 0) {
+            String message = "客户信用额度不足：授信 " + limit.stripTrailingZeros().toPlainString()
+                    + "，当前应收 " + outstanding.stripTrailingZeros().toPlainString()
+                    + "，本单新增 " + additionalDebt.stripTrailingZeros().toPlainString()
+                    + "，超过 " + after.subtract(limit).stripTrailingZeros().toPlainString();
+            throw new BusinessRunTimeException(50991, message);
+        }
     }
 }

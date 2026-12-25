@@ -20,6 +20,7 @@ import jxl.write.WritableWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -79,6 +80,9 @@ public class DepotHeadService {
     DepotItemMapperEx depotItemMapperEx;
     @Resource
     private LogService logService;
+    @Resource
+    @Lazy
+    private HaoyidaCustomerTermService haoyidaCustomerTermService;
 
     @Value(value="${file.exportTmp}")
     private String fileExportTmp;
@@ -1249,6 +1253,14 @@ public class DepotHeadService {
         depotHead.setLastDeposit(BigDecimal.ZERO);
         depotHead.setPurchaseStatus(BusinessConstants.BILLS_STATUS_UN_AUDIT);
         depotHead.setPayType(depotHead.getPayType()==null?"现付":depotHead.getPayType());
+        // HaoyiDa v0.1: enforce credit limit on newly created sales-out documents only.
+        // Orders, edits and other bill types are not checked yet.
+        if (BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
+                && BusinessConstants.SUB_TYPE_SALES.equals(depotHead.getSubType())
+                && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            haoyidaCustomerTermService.checkCreditForSale(
+                    userInfo.getTenantId(), depotHead.getOrganId(), getDebtByBill(depotHead));
+        }
         if(StringUtil.isNotEmpty(depotHead.getAccountIdList())){
             depotHead.setAccountIdList(depotHead.getAccountIdList().replace("[", "").replace("]", "").replaceAll("\"", ""));
         }

@@ -26,7 +26,8 @@ mysql -u root jsh_erp < deploy/haoyida/migrations/002_haoyida_customer_term.sql
 [`docs/haoyida/客户专属价格-v0.1.md`](../../docs/haoyida/客户专属价格-v0.1.md)；
 目前仅后端 API，Vue 管理页与权限/审批尚未实现。
 
-客户信用/账期 v0.1 同样是 API-only，仅保存额度和天数并计算到期日，尚未强制拦截超信用销售；
+客户信用/账期 v0.1 的配置/到期日 API 为 API-only；2026-12-25 增补了新增销售出库的额度拦截
+（订单、编辑、并发等尚未覆盖）；
 见 [`docs/haoyida/客户信用与账期-v0.1.md`](../../docs/haoyida/客户信用与账期-v0.1.md)。
 
 安装模板：
