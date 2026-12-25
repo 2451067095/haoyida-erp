@@ -28,7 +28,7 @@ mysql -u root jsh_erp < deploy/haoyida/migrations/002_haoyida_customer_term.sql
 不在原生菜单，权限/审批仍未实现，见 `docs/haoyida/最小后台管理页.md`）。
 
 客户信用/账期 v0.1 的配置/到期日 API 也为同一最小管理页提供入口；2026-12-25 增补了新增销售出库的额度拦截
-及编辑出库的增量检查（订单、并发等尚未覆盖）；
+及编辑出库的增量检查（订单、各类并发和压力等尚未覆盖）；
 见 [`docs/haoyida/客户信用与账期-v0.1.md`](../../docs/haoyida/客户信用与账期-v0.1.md)。
 
 安装模板：

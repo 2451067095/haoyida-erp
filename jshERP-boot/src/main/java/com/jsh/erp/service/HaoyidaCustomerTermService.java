@@ -122,6 +122,12 @@ public class HaoyidaCustomerTermService {
         if (limit == null) {
             return;
         }
+        // Serialize new credit increases for this customer until the surrounding sale
+        // transaction commits/rolls back. add/update use READ_COMMITTED so the next
+        // waiter sees the committed balance instead of a pre-lock snapshot.
+        jdbcTemplate.queryForList(
+                "SELECT id FROM jsh_supplier WHERE id = ? AND tenant_id = ? FOR UPDATE",
+                Long.class, customerId, tenantId);
         BigDecimal outstanding = outstandingReceivable(customerId);
         BigDecimal after = outstanding.add(additionalDebt);
         if (after.compareTo(limit) > 0) {
