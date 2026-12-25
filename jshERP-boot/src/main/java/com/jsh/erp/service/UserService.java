@@ -17,6 +17,7 @@ import com.jsh.erp.exception.JshException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -55,6 +56,10 @@ public class UserService {
     private PlatformConfigService platformConfigService;
     @Resource
     private RedisService redisService;
+    @Resource
+    private HaoyidaPasswordHasher passwordHasher;
+    @Resource
+    private JdbcTemplate jdbcTemplate;
 
     @Value("${tenant.userNumLimit}")
     private Integer userNumLimit;
@@ -158,7 +163,7 @@ public class UserService {
         //因密码用MD5加密，需要对密码进行转化
         try {
             password = Tools.md5Encryp(password);
-            user.setPassword(password);
+            user.setPassword(passwordHasher.hash(password));
         } catch (NoSuchAlgorithmException e) {
             logger.error(">>>>>>>>>>>>>>转化MD5字符串错误 ：" + e.getMessage());
         }
@@ -219,7 +224,7 @@ public class UserService {
         } else {
             User user = new User();
             user.setId(id);
-            user.setPassword(md5Pwd);
+            user.setPassword(isWeixinBound(u) ? md5Pwd : passwordHasher.hash(md5Pwd));
             try{
                 //判断是否登录过
                 Object userId = redisService.getObjectFromSessionByKey(request,"userId");
@@ -381,7 +386,7 @@ public class UserService {
         if(user!=null){
             //校验下密码是不是过于简单
             boolean pwdSimple = false;
-            if(user.getPassword().equals(Tools.md5Encryp(BusinessConstants.USER_DEFAULT_PASSWORD))) {
+            if(passwordHasher.matches(Tools.md5Encryp(BusinessConstants.USER_DEFAULT_PASSWORD), user.getPassword())) {
                 pwdSimple = true;
             }
             user.setPassword(null);
@@ -401,46 +406,60 @@ public class UserService {
     }
 
     public int validateUser(String loginName, String password) throws Exception {
-        /**默认是可以登录的*/
-        List<User> list = null;
+        List<User> list;
         try {
             UserExample example = new UserExample();
             example.createCriteria().andLoginNameEqualTo(loginName).andDeleteFlagNotEqualTo(BusinessConstants.DELETE_FLAG_DELETED);
             list = userMapper.selectByExample(example);
-            if (null != list && list.size() == 0) {
-                return ExceptionCodeConstants.UserExceptionCode.USER_NOT_EXIST;
-            } else if(list.size() ==1) {
-                if(list.get(0).getStatus()!=0) {
-                    return ExceptionCodeConstants.UserExceptionCode.BLACK_USER;
-                }
-                Long tenantId = list.get(0).getTenantId();
-                Tenant tenant = tenantService.getTenantByTenantId(tenantId);
-                if(tenant!=null) {
-                    if(tenant.getEnabled()!=null && !tenant.getEnabled()) {
-                        return ExceptionCodeConstants.UserExceptionCode.BLACK_TENANT;
-                    }
-                    if(tenant.getExpireTime()!=null && tenant.getExpireTime().getTime()<System.currentTimeMillis()){
-                        return ExceptionCodeConstants.UserExceptionCode.EXPIRE_TENANT;
-                    }
-                }
-            }
         } catch (Exception e) {
             logger.error(">>>>>>>>访问验证用户姓名是否存在后台信息异常", e);
             return ExceptionCodeConstants.UserExceptionCode.USER_ACCESS_EXCEPTION;
         }
+        if (list == null || list.isEmpty()) {
+            return ExceptionCodeConstants.UserExceptionCode.USER_NOT_EXIST;
+        }
+        if (list.size() != 1) {
+            logger.warn("Duplicate login name discovered while validating user login");
+            return ExceptionCodeConstants.UserExceptionCode.USER_ACCESS_EXCEPTION;
+        }
+        User candidate = list.get(0);
+        if (candidate.getStatus() == null || candidate.getStatus() != 0) {
+            return ExceptionCodeConstants.UserExceptionCode.BLACK_USER;
+        }
+        Tenant tenant = tenantService.getTenantByTenantId(candidate.getTenantId());
+        if (tenant != null) {
+            if (tenant.getEnabled() != null && !tenant.getEnabled()) {
+                return ExceptionCodeConstants.UserExceptionCode.BLACK_TENANT;
+            }
+            if (tenant.getExpireTime() != null && tenant.getExpireTime().getTime() < System.currentTimeMillis()) {
+                return ExceptionCodeConstants.UserExceptionCode.EXPIRE_TENANT;
+            }
+        }
         try {
-            UserExample example = new UserExample();
-            example.createCriteria().andLoginNameEqualTo(loginName).andPasswordEqualTo(password)
-                    .andStatusEqualTo(BusinessConstants.USER_STATUS_NORMAL).andDeleteFlagNotEqualTo(BusinessConstants.DELETE_FLAG_DELETED);
-            list = userMapper.selectByExample(example);
-            if (null != list && list.size() == 0) {
+            if (!passwordHasher.matches(password, candidate.getPassword())) {
                 return ExceptionCodeConstants.UserExceptionCode.USER_PASSWORD_ERROR;
             }
+            if (passwordHasher.needsUpgrade(candidate.getPassword()) && !isWeixinBound(candidate)) {
+                try {
+                    // Direct conditional update avoids the mybatis tenant parser
+                    // during login (when no session tenant is established yet).
+                    jdbcTemplate.update(
+                            "UPDATE jsh_user SET password=? WHERE id=? AND password=?",
+                            passwordHasher.hash(password), candidate.getId(), candidate.getPassword());
+                } catch (Exception upgradeError) {
+                    // A failed opportunistic upgrade must not lock out a valid login.
+                    logger.warn("PBKDF2 password upgrade failed for user id " + candidate.getId(), upgradeError);
+                }
+            }
+            return ExceptionCodeConstants.UserExceptionCode.USER_CONDITION_FIT;
         } catch (Exception e) {
             logger.error(">>>>>>>>>>访问验证用户密码后台信息异常", e);
             return ExceptionCodeConstants.UserExceptionCode.USER_ACCESS_EXCEPTION;
         }
-        return ExceptionCodeConstants.UserExceptionCode.USER_CONDITION_FIT;
+    }
+
+    private boolean isWeixinBound(User user) {
+        return user.getWeixinOpenId() != null && !user.getWeixinOpenId().trim().isEmpty();
     }
 
     public User getUserByLoginName(String loginName)throws Exception {
@@ -981,7 +1000,16 @@ public class UserService {
         if(jsonObject!=null) {
             String weixinOpenId = jsonObject.getString("openid");
             if(StringUtil.isNotEmpty(weixinOpenId)) {
-                return userMapperEx.updateUserWithWeixinOpenId(loginName, password, weixinOpenId);
+                User boundUser = getUserByLoginName(loginName);
+                if (boundUser != null && passwordHasher.matches(password, boundUser.getPassword())) {
+                    // WeChat login passes the stored credential into the legacy login
+                    // pipeline, so bound accounts intentionally keep the legacy MD5
+                    // credential until that pipeline is upgraded separately.
+                    return jdbcTemplate.update(
+                            "UPDATE jsh_user SET weixin_open_id=?, password=? WHERE id=? AND status=0 " +
+                                    "AND IFNULL(delete_flag,'0')<>'1'",
+                            weixinOpenId, password, boundUser.getId());
+                }
             }
         }
         return 0;

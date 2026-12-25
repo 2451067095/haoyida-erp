@@ -59,6 +59,9 @@ public class UserController extends BaseController {
     @Resource
     private RedisService redisService;
 
+    @Resource
+    private HaoyidaPasswordHasher passwordHasher;
+
     private static String SUCCESS = "操作成功";
     private static String ERROR = "操作失败";
 
@@ -254,8 +257,9 @@ public class UserController extends BaseController {
             String password = jsonObject.getString("password");
             User user = userService.getUser(userId);
             //必须和原始密码一致才可以更新密码
-            if (oldpwd.equalsIgnoreCase(user.getPassword())) {
-                user.setPassword(password);
+            if (passwordHasher.matches(oldpwd, user.getPassword())) {
+                boolean weixinBound = user.getWeixinOpenId() != null && !user.getWeixinOpenId().trim().isEmpty();
+                user.setPassword(weixinBound ? password : passwordHasher.hash(password));
                 flag = userService.updateUserByObj(user, request); //1-成功
                 info = "修改成功";
             } else {

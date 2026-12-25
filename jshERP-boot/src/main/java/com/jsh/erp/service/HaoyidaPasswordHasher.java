@@ -5,6 +5,7 @@ import javax.crypto.spec.PBEKeySpec;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.springframework.stereotype.Service;
 
 /**
  * Staged password-storage upgrade helper (not wired into login yet).
@@ -14,6 +15,7 @@ import java.util.Base64;
  * while matches() still accepts historical MD5 values for a later dual-read
  * migration. This only improves server-side storage; it does not replace TLS.
  */
+@Service
 public class HaoyidaPasswordHasher {
 
     public static final String PREFIX = "pbkdf2-sha256$";
