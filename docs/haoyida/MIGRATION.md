@@ -87,6 +87,12 @@
   `mvn -Dtest=HaoyidaHealthControllerTest test` 与重新打包成功；重启后约 **75.7 秒**
   探针返回 200：`{"status":"UP","service":"haoyida-erp","platform":"jshERP","timestamp":"..."}`。
   随后再次用真实验证码浏览器登录成功（显示“耗易达模拟商贸甲 / 耗易达管理员”）。
+- 多单位实测：使用种子单位 id15“个/(箱=12个)”与商品579：
+  `CGRK00000000686`（id283）买1箱→基础数量12；`XSCK00000000687`（id284）卖1箱→库存12→0；
+  数量换算正确。但发现上游副作用：箱采购价240/销售价360被直接写进默认“个”的
+  purchaseDecimal/wholesaleDecimal（应20/30），被放大12倍；getMaterialDepotStock 还报
+  `allPrice=2880`（按12×240）与实际成本240不一致。**未修复，禁止声称多单位价格已验收**。
+  详见 [多单位换算实测-20261225.md](多单位换算实测-20261225.md)。
 - **风险/未验**：第一次启动日志为 `Started ErpApplication in 756.253 seconds`，启动阶段 JVM
   高 CPU；本轮重启后到探针就绪约 75.7 秒（改善可能只是 JIT/缓存冷热不同），未查清首次慢的
   根因，也未做多次重启/长期运行稳定性/并发测试。MySQL 8.4 / Redis 8 高于上游推荐

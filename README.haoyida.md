@@ -51,6 +51,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [销售订单合成冒烟](docs/haoyida/合成业务冒烟-销售订单-20261225.md)
 - [采购入库合成冒烟](docs/haoyida/合成业务冒烟-采购入库-20261225.md)
 - [付款收款闭环](docs/haoyida/付款收款闭环-20261225.md)
+- [多单位换算实测（发现单价被箱价覆盖的上游缺陷）](docs/haoyida/多单位换算实测-20261225.md)
 - [华夏ERP开发站部署模板](deploy/haoyida/README.md)
 
 ## 已知限制（上线前必须处理）
@@ -61,6 +62,8 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
   多数尚未实现或未验证。
 - 原生 seed 当前库存与期初库存表不一致；供应商静态 `allNeedPay` 字段与对账单并非同一
   口径。详见各实测文档。
+- 多单位数量换算可工作，但**用非默认单位采购/销售会把所选单位的单价写进默认“个”价**
+  （20→240、30→360），且库存金额报告出现 allPrice=2880 与成本240不一致；未修复。
 - 客户价/信用账期有独立最小管理页，但没有原生 Vue 菜单页、细粒度权限、审批或保存端价格校验。
 
 ## 开源发布
