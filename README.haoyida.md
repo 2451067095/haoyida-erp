@@ -58,6 +58,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [付款收款闭环](docs/haoyida/付款收款闭环-20261225.md)
 - [多单位换算实测（修复单价被箱价覆盖的上游缺陷）](docs/haoyida/多单位换算实测-20261225.md)
 - [销售退货实测（含退货字段符号约定）](docs/haoyida/销售退货实测-20261225.md)
+- [销售订单分批履约实测](docs/haoyida/分批履约测试-20261225.md)
 - [开源发布记录（已公开发布）](docs/haoyida/开源发布准备-20261225.md)
 - [v0.1-dev-preview 发布说明（开发预览，不是生产版）](docs/haoyida/发布说明-v0.1-dev-preview.md)
 - [华夏ERP开发站部署模板](deploy/haoyida/README.md)
