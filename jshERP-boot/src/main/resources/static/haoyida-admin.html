@@ -117,6 +117,28 @@
         <tbody id="oRows"></tbody>
       </table>
     </section>
+    <section class="wide">
+      <h2>贡献利润汇总（只读）</h2>
+      <p class="muted">按客户/业务员/月份查看净销售额、商品成本、商品毛利、直接费用与贡献利润；
+        不是企业最终净利润。默认包含草稿，可切换仅已审核。</p>
+      <div>
+        <label>开始日<input id="sFrom" type="date" value="2026-12-01"></label>
+        <label>结束日<input id="sTo" type="date" value="2026-12-31"></label>
+        <label>分组<select id="sGroup">
+          <option value="customer">客户</option><option value="salesman">业务员</option>
+          <option value="month">月份</option></select></label>
+        <label>仅已审核<select id="sAudited"><option value="false">否（含草稿）</option>
+          <option value="true">是</option></select></label>
+      </div>
+      <button id="sQuery">查询贡献利润汇总</button>
+      <div id="sMsg" class="msg"></div>
+      <div id="sSummary" class="muted"></div>
+      <table>
+        <thead><tr><th>分组</th><th>出库单数</th><th>净销售额</th><th>商品成本</th><th>商品毛利</th>
+          <th>毛利率%</th><th>直接费</th><th>贡献利润</th></tr></thead>
+        <tbody id="sRows"></tbody>
+      </table>
+    </section>
     <section>
       <h2>客户信用与账期</h2>
     <p class="muted">信用限额检查未结销售订单与新增/增额销售出库；未结订单为草稿、已审核或部分履约。
@@ -231,10 +253,27 @@
     document.getElementById('oSummary').textContent = '期间费用合计 ' + s.totalAmount + '；共 ' + s.rowCount +
       ' 条；与订单直接费用分开，不与订单贡献利润相减，非企业最终净利润';
   }
+  async function loadProfitSummary() {
+    var q = '?beginDate=' + encodeURIComponent(text('sFrom')) + '&endDate=' + encodeURIComponent(text('sTo')) +
+      '&groupBy=' + encodeURIComponent(text('sGroup')) + '&onlyAudited=' + encodeURIComponent(text('sAudited'));
+    var res = await request('/haoyida/order-profit/summary' + q);
+    var data = res.data || {};
+    var rows = data.rows || [];
+    document.getElementById('sRows').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + esc(r.groupName || r.groupKey) + '</td><td>' + esc(r.salesOutCount) + '</td><td>' +
+        esc(r.netSalesAmount) + '</td><td>' + esc(r.productCost) + '</td><td>' + esc(r.productGrossProfit) +
+        '</td><td>' + esc(r.grossMarginPercent) + '</td><td>' + esc(r.storedDirectFees) + '</td><td>' +
+        esc(r.contributionProfit) + '</td></tr>';
+    }).join('') : '<tr><td colspan="8">该范围暂无销售出库汇总</td></tr>';
+    var t = data.totals || {};
+    document.getElementById('sSummary').textContent = '合计：净销售 ' + t.netSalesAmount + '；商品成本 ' +
+      t.productCost + '；商品毛利 ' + t.productGrossProfit + '；直接费 ' + t.storedDirectFees +
+      '；贡献利润 ' + t.contributionProfit + '；企业最终净利润=false';
+  }
   async function refresh() {
     if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
     document.getElementById('loginNotice').hidden = true;
-    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
     catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
   }
   document.getElementById('pSave').onclick = async function () {
@@ -317,6 +356,10 @@
       }});
       msg('oMsg', '期间费用已登记（未与订单利润相减）', 'ok'); await loadOpex();
     } catch (e) { msg('oMsg', '登记失败：' + e.message, 'err'); }
+  };
+  document.getElementById('sQuery').onclick = async function () {
+    try { await loadProfitSummary(); msg('sMsg', '利润汇总已刷新（订单贡献利润，不是企业最终净利润）', 'ok'); }
+    catch (e) { msg('sMsg', '查询失败：' + e.message, 'err'); }
   };
   window.addEventListener('DOMContentLoaded', refresh);
 })();
