@@ -4,8 +4,8 @@
 的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
 **Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
 公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
-开发预发布：[v0.1-dev-preview.3](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.3)（不是生产版）。
-上一版：[v0.1-dev-preview.2](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.2)。
+开发预发布：[v0.1-dev-preview.4](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.4)（不是生产版）。
+上一版：[v0.1-dev-preview.3](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.3)。
 先读：[当前状态总览](docs/haoyida/当前状态总览-20261225.md)（范围、证据、测试数据与上线阻断）。
 
 ## 当前状态（2026-12-25）
@@ -21,7 +21,7 @@
 - 部署模板：`deploy/haoyida/`（systemd、Nginx、备份/恢复、手工 SQL 迁移）。
 - 运维探针：`GET /jshERP-boot/haoyida/health`（只读 liveness；不是业务就绪/健康全检）。
 - 可重复冒烟：`tests/haoyida/smoke_live.py`（正常验证码登录、会话、只读接口）。
-- 备份恢复：同机 DB 临时库恢复验证，34 张表/关键行数一致；脚本 `backup.sh`、
+- 备份恢复：同机 DB 临时库恢复验证，36 张表/关键行数一致；脚本 `backup.sh`、
   `verify_restore.sh`。
 - 合成业务实测：原生销售订单→出库，原生采购入库、付款、收款；覆盖订单/库存/往来
   对账单和账户余额，但也发现了 seed 库存不一致及若干口径限制，文档未隐去。
@@ -29,16 +29,18 @@
   另有独立最小管理页 `jshERP-boot/haoyida-admin.html`（不在原生菜单）；详见
   [docs/haoyida/客户专属价格-v0.1.md](docs/haoyida/客户专属价格-v0.1.md)。
   后续补测多单位：客户59/商品577“箱”专属价300，条码1005带出300，基础条码1004仍带出20。
-- **客户信用与账期 v0.1**：额度/账期天数的租户隔离 API、到期日计算；增补了新增销售出库的
-  超信用拦截和既有出库的增量检查（已实测拒绝/降额允许/边界通过/新增与编辑各一组并发行锁），但订单、其它并发/
-  逾期清单/催收未覆盖；详见
+- **客户信用与账期**：额度/账期天数/到期日，出库和订单阶段信用占用/拦截，关联出库释放、
+  拒绝日志、并发与换客户正反例；仍未有逾期清单/催收及全部并发/反审核覆盖；详见
   [docs/haoyida/客户信用与账期-v0.1.md](docs/haoyida/客户信用与账期-v0.1.md)。
+- **订单利润/直接费用与企业期间费用**：订单贡献利润与按客户/业务员/月/商品/仓库只读汇总；
+  5类订单直接费用可持久化并接入测算；11类企业期间费用可手工登记和汇总。这些是管理测算，
+  不是最终净利润，存在含税/成本法/优惠分摊限制，详见下面各篇。
 
 ## 验证命令
 
 ```bash
 # 单元测试（需要 JDK8 + Maven；上游模块级构建）
-cd jshERP-boot && mvn -B -Dtest=HaoyidaHealthControllerTest test
+cd jshERP-boot && mvn -B test
 # 前端（Node 20）
 cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run build
 ```
@@ -73,6 +75,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [销售订单分批履约实测](docs/haoyida/分批履约测试-20261225.md)
 - [开源发布记录（已公开发布）](docs/haoyida/开源发布准备-20261225.md)
 - [v0.1-dev-preview 发布说明（开发预览，不是生产版）](docs/haoyida/发布说明-v0.1-dev-preview.md)
+- [v0.1-dev-preview.4 发布说明（开发预览，不是生产版）](docs/haoyida/发布说明-v0.1-dev-preview.4.md)
 - [华夏ERP开发站部署模板](deploy/haoyida/README.md)
 
 ## 已知限制（上线前必须处理）
