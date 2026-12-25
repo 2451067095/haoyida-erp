@@ -72,6 +72,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [销售送货单无价三联预览 v0.1（浏览器打印，未实机验收）](docs/haoyida/无价送货单-v0.1.md)
 - [成本/利润/期间费用读权限收紧](docs/haoyida/成本利润数据权限收紧-20261225.md)
 - [原生resetPwd越权重置密码：发现与修复](docs/haoyida/密码重置越权修复-20261225.md)
+- [原生用户管理接口授权加固（7个状态改变接口）](docs/haoyida/原生用户管理接口授权加固-20261225.md)
 - [密码存储升级 v0.1（普通登录已接入PBKDF2；仍缺HTTPS/微信边界）](docs/haoyida/密码存储升级-方案-v0.1.md)
 - [已关联销售订单的草稿出库不能改/删关联（缺陷与护栏）](docs/haoyida/出库关联订单修改防护-20261225.md)
 - [非管理员写入拒绝实测](docs/haoyida/非管理员权限实测-20261225.md)

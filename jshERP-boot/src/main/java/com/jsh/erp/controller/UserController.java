@@ -92,6 +92,7 @@ public class UserController extends BaseController {
     @PostMapping(value = "/add")
     @ApiOperation(value = "新增")
     public String addResource(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int insert = userService.insertUser(obj, request);
         return returnStr(objectMap, insert);
@@ -100,6 +101,7 @@ public class UserController extends BaseController {
     @PutMapping(value = "/update")
     @ApiOperation(value = "修改")
     public String updateResource(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int update = userService.updateUser(obj, request);
         return returnStr(objectMap, update);
@@ -108,6 +110,7 @@ public class UserController extends BaseController {
     @DeleteMapping(value = "/delete")
     @ApiOperation(value = "删除")
     public String deleteResource(@RequestParam("id") Long id, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int delete = userService.deleteUser(id, request);
         return returnStr(objectMap, delete);
@@ -116,6 +119,7 @@ public class UserController extends BaseController {
     @DeleteMapping(value = "/deleteBatch")
     @ApiOperation(value = "批量删除")
     public String batchDeleteResource(@RequestParam("ids") String ids, HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Map<String, Object> objectMap = new HashMap<>();
         int delete = userService.batchDeleteUser(ids, request);
         return returnStr(objectMap, delete);
@@ -311,6 +315,18 @@ public class UserController extends BaseController {
                 && (user.getId().equals(user.getTenantId()) || Long.valueOf(0L).equals(user.getTenantId()));
     }
 
+    private void requireTenantAdministrator(HttpServletRequest request) throws Exception {
+        Object userIdObj = redisService.getObjectFromSessionByKey(request, "userId");
+        if (userIdObj == null) {
+            throw new BusinessRunTimeException(403, "请先登录");
+        }
+        Long currentUserId = Long.parseLong(userIdObj.toString());
+        User currentUser = userService.getUser(currentUserId);
+        if (!isTenantAdministrator(currentUser)) {
+            throw new BusinessRunTimeException(403, "仅租户管理员可管理用户");
+        }
+    }
+
     /**
      * 用户列表，用于用户下拉框
      * @param request
@@ -349,6 +365,7 @@ public class UserController extends BaseController {
     @ApiOperation(value = "新增用户")
     @ResponseBody
     public Object addUser(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception{
+        requireTenantAdministrator(request);
         JSONObject result = ExceptionConstants.standardSuccess();
         User userInfo = userService.getCurrentUser();
         Tenant tenant = tenantService.getTenantByTenantId(userInfo.getTenantId());
@@ -377,6 +394,7 @@ public class UserController extends BaseController {
     @ApiOperation(value = "修改用户")
     @ResponseBody
     public Object updateUser(@RequestBody JSONObject obj, HttpServletRequest request)throws Exception{
+        requireTenantAdministrator(request);
         JSONObject result = ExceptionConstants.standardSuccess();
         UserEx ue= JSONObject.parseObject(obj.toJSONString(), UserEx.class);
         userService.updateUserAndOrgUserRel(ue, request);
@@ -576,6 +594,7 @@ public class UserController extends BaseController {
     @ApiOperation(value = "批量设置状态")
     public String batchSetStatus(@RequestBody JSONObject jsonObject,
                                  HttpServletRequest request)throws Exception {
+        requireTenantAdministrator(request);
         Byte status = jsonObject.getByte("status");
         String ids = jsonObject.getString("ids");
         Map<String, Object> objectMap = new HashMap<>();
