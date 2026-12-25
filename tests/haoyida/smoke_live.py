@@ -34,6 +34,22 @@ def call(path, body=None, token=None):
     return payload
 
 
+def assert_unauthenticated(path, method="GET", body=None):
+    headers = {"Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(API + path, data=data, headers=headers, method=method)
+    try:
+        urllib.request.urlopen(request, timeout=30)
+    except urllib.error.HTTPError as error:
+        text = error.read().decode("utf-8", "replace")
+        assert error.code == 500 and "loginOut" in text, (path, error.code, text[:160])
+    else:
+        raise AssertionError("%s %s accepted an unauthenticated request" % (method, path))
+
+
 def main():
     user = os.environ["HAOYIDA_USER"]
     password = os.environ["HAOYIDA_PASSWORD"]
@@ -46,13 +62,23 @@ def main():
     # requests without the user session token.
     admin_html = urllib.request.urlopen(API + "/haoyida-admin.html", timeout=30).read().decode("utf-8")
     assert "耗易达扩展管理" in admin_html, "admin page missing"
-    try:
-        urllib.request.urlopen(API + "/haoyida/customer-price/list", timeout=30)
-    except urllib.error.HTTPError as error:
-        assert error.code == 500, error.code
-        assert "loginOut" in error.read().decode("utf-8", "replace"), "unexpected auth response"
-    else:
-        raise AssertionError("customer-price/list accepted an unauthenticated request")
+    protected_gets = [
+        "/haoyida/customer-price/list",
+        "/haoyida/customer-term/list",
+        "/haoyida/customer-term/credit-status?customerId=58",
+        "/haoyida/order-profit/sales-out?number=XSCK00000000675",
+        "/haoyida/order-profit/summary",
+        "/haoyida/order-profit/by-customer",
+        "/haoyida/order-profit/by-product",
+        "/haoyida/order-profit/by-warehouse",
+        "/haoyida/order-cost/list?salesOutNumber=XSCK00000000687",
+        "/haoyida/operating-expense/list",
+        "/haoyida/operating-expense/summary",
+    ]
+    for protected_path in protected_gets:
+        assert_unauthenticated(protected_path)
+    assert_unauthenticated("/haoyida/order-profit/calculate", "POST",
+                           {"netSalesAmount": 1, "productCost": 0})
 
     captcha = call("/user/randomImage")
     assert captcha["code"] == 200 and captcha["data"]["uuid"], "captcha endpoint failed"
