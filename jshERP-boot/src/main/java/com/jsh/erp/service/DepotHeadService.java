@@ -1260,7 +1260,8 @@ public class DepotHeadService {
                 && BusinessConstants.SUB_TYPE_SALES.equals(depotHead.getSubType())
                 && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
             haoyidaCustomerTermService.checkCreditForSale(
-                    userInfo.getTenantId(), depotHead.getOrganId(), getDebtByBill(depotHead));
+                    userInfo.getTenantId(), depotHead.getOrganId(), getDebtByBill(depotHead),
+                    userInfo.getId(), request);
         }
         if(StringUtil.isNotEmpty(depotHead.getAccountIdList())){
             depotHead.setAccountIdList(depotHead.getAccountIdList().replace("[", "").replace("]", "").replaceAll("\"", ""));
@@ -1376,7 +1377,8 @@ public class DepotHeadService {
             BigDecimal increase = getDebtByBill(depotHead).subtract(oldDebt);
             if (increase.compareTo(BigDecimal.ZERO) > 0) {
                 haoyidaCustomerTermService.checkCreditForSale(
-                        userInfo.getTenantId(), depotHead.getOrganId(), increase);
+                        userInfo.getTenantId(), depotHead.getOrganId(), increase,
+                        userInfo.getId(), request);
             }
         }
         //获取之前的会员id

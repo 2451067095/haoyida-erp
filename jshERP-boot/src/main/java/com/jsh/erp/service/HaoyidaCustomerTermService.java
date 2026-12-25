@@ -4,11 +4,14 @@ import com.jsh.erp.datasource.vo.DepotHeadVo4StatementAccount;
 import com.jsh.erp.constants.BusinessConstants;
 import com.jsh.erp.exception.BusinessRunTimeException;
 import com.jsh.erp.utils.Tools;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,12 +27,17 @@ import java.util.Map;
 @Service
 public class HaoyidaCustomerTermService {
 
+    private static final Logger logger = LoggerFactory.getLogger(HaoyidaCustomerTermService.class);
+
     @Resource
     private JdbcTemplate jdbcTemplate;
 
     @Resource
     @Lazy
     private DepotHeadService depotHeadService;
+
+    @Resource
+    private HaoyidaCreditAuditService creditAuditService;
 
     public Map<String, Object> get(Long tenantId, Long customerId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -109,7 +117,8 @@ public class HaoyidaCustomerTermService {
      * customer's enabled credit limit. Terms absent / disabled are not restricted.
      * A configured limit of zero permits no credit sale.
      */
-    public void checkCreditForSale(Long tenantId, Long customerId, BigDecimal additionalDebt) throws Exception {
+    public void checkCreditForSale(Long tenantId, Long customerId, BigDecimal additionalDebt,
+                                   Long userId, HttpServletRequest request) throws Exception {
         if (tenantId == null || customerId == null || additionalDebt == null
                 || additionalDebt.compareTo(BigDecimal.ZERO) <= 0) {
             return;
@@ -131,6 +140,12 @@ public class HaoyidaCustomerTermService {
         BigDecimal outstanding = outstandingReceivable(customerId);
         BigDecimal after = outstanding.add(additionalDebt);
         if (after.compareTo(limit) > 0) {
+            try {
+                creditAuditService.logRejected(userId, tenantId, customerId, limit, outstanding,
+                        additionalDebt, after.subtract(limit), request);
+            } catch (Exception auditException) {
+                logger.warn("HaoyiDa credit rejection audit log failed", auditException);
+            }
             String message = "客户信用额度不足：授信 " + limit.stripTrailingZeros().toPlainString()
                     + "，当前应收 " + outstanding.stripTrailingZeros().toPlainString()
                     + "，本单新增 " + additionalDebt.stripTrailingZeros().toPlainString()
