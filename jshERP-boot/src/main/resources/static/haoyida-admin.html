@@ -67,7 +67,8 @@
     </section>
     <section>
       <h2>客户信用与账期</h2>
-      <p class="muted">信用限额用于新增/增额销售出库；到期日按自然日加账期天数，节假日未处理。</p>
+    <p class="muted">信用限额检查未结销售订单与新增/增额销售出库；未结订单为草稿、已审核或部分履约。
+      到期日按自然日加账期天数，节假日未处理。</p>
       <div>
         <label>客户 ID<input id="tCustomer" type="number" min="1" value="58"></label>
         <label>信用额度<input id="tLimit" type="number" step="0.000001" min="0" value="500"></label>
@@ -177,9 +178,11 @@
     try {
       var res = await request('/haoyida/customer-term/credit-status?customerId=' + encodeURIComponent(num('tCustomer')));
       var d = res.data || {};
+      var open = d.openOrderAmount == null ? 0 : d.openOrderAmount;
       document.getElementById('tStatusBox').textContent = d.configured ?
-        '应收 ' + d.outstanding + '；可用 ' + d.availableCredit + '；超额：' + (d.overLimit ? '是' : '否') :
-        '未配置信用账期；当前应收 ' + d.outstanding;
+        '应收 ' + d.outstanding + '；未结订单占用 ' + open + '；可用 ' + d.availableCredit +
+        '；超额：' + (d.overLimit ? '是' : '否') :
+        '未配置信用账期；当前应收 ' + d.outstanding + '；未结订单占用 ' + open;
     } catch (e) { msg('tMsg', '查询失败：' + e.message, 'err'); }
   };
   document.getElementById('dCalc').onclick = async function () {

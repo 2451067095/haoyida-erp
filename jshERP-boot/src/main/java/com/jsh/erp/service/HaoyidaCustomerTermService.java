@@ -20,9 +20,8 @@ import java.util.Map;
 /**
  * HaoyiDa extension: customer credit limit and payment-term metadata (v0.1).
  *
- * <p>This slice only stores/reads the terms and expands a bill date by the
- * configured number of days. It does not yet block a sale order that exceeds
- * the credit limit or create accounting due dates automatically.</p>
+ * <p>Stores/reads the terms, expands a bill date, and checks sale-out debt
+ * plus unfulfilled sales-order commitments against the limit.</p>
  */
 @Service
 public class HaoyidaCustomerTermService {
@@ -149,6 +148,75 @@ public class HaoyidaCustomerTermService {
             String message = "客户信用额度不足：授信 " + limit.stripTrailingZeros().toPlainString()
                     + "，当前应收 " + outstanding.stripTrailingZeros().toPlainString()
                     + "，本单新增 " + additionalDebt.stripTrailingZeros().toPlainString()
+                    + "，超过 " + after.subtract(limit).stripTrailingZeros().toPlainString();
+            throw new BusinessRunTimeException(50991, message);
+        }
+    }
+
+    /**
+     * Sum the still-unbilled value of sales orders that are drafts, audited or
+     * partially fulfilled. Completed orders (status 2) are excluded; linked
+     * non-deleted sale-outs reduce their order's outstanding commitment.
+     * This is a header-amount reservation, not a tax/discount-precise line allocation.
+     */
+    public BigDecimal outstandingSalesOrderAmount(Long tenantId, Long customerId, String excludeOrderNumber) {
+        String sql = "SELECT COALESCE(SUM(GREATEST(o.discount_last_money - COALESCE((" +
+                "SELECT SUM(so.discount_last_money) FROM jsh_depot_head so " +
+                "WHERE so.tenant_id=o.tenant_id AND so.link_number=o.number " +
+                "AND so.type='出库' AND so.sub_type='销售' AND IFNULL(so.delete_flag,'0')<>'1'" +
+                "),0),0)),0) " +
+                "FROM jsh_depot_head o WHERE o.tenant_id=? AND o.organ_id=? " +
+                "AND o.type='其它' AND o.sub_type='销售订单' AND IFNULL(o.delete_flag,'0')<>'1' " +
+                "AND o.status IN ('0','1','3')";
+        BigDecimal result;
+        if (excludeOrderNumber != null && !excludeOrderNumber.isEmpty()) {
+            result = jdbcTemplate.queryForObject(sql + " AND o.number <> ?", BigDecimal.class,
+                    tenantId, customerId, excludeOrderNumber);
+        } else {
+            result = jdbcTemplate.queryForObject(sql, BigDecimal.class, tenantId, customerId);
+        }
+        return result == null ? BigDecimal.ZERO : result;
+    }
+
+    /**
+     * Order-stage reservation. A newly saved/edited sales order must fit
+     * outstanding receivables + other open order commitments + this order.
+     * The current order number is excluded on edit so its old value is not double-counted.
+     */
+    public void checkCreditForSalesOrder(Long tenantId, Long customerId, String excludeOrderNumber,
+                                         BigDecimal additionalAmount, Long userId,
+                                         HttpServletRequest request) throws Exception {
+        if (tenantId == null || customerId == null || additionalAmount == null
+                || additionalAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        Map<String, Object> term = get(tenantId, customerId);
+        if (term == null || !Boolean.TRUE.equals(term.get("enabled"))) {
+            return;
+        }
+        BigDecimal limit = (BigDecimal) term.get("creditLimit");
+        if (limit == null) {
+            return;
+        }
+        jdbcTemplate.queryForList(
+                "SELECT id FROM jsh_supplier WHERE id = ? AND tenant_id = ? FOR UPDATE",
+                Long.class, customerId, tenantId);
+        BigDecimal outstanding = outstandingReceivable(customerId);
+        BigDecimal openOrders = outstandingSalesOrderAmount(tenantId, customerId, excludeOrderNumber);
+        BigDecimal committed = outstanding.add(openOrders);
+        BigDecimal after = committed.add(additionalAmount);
+        if (after.compareTo(limit) > 0) {
+            try {
+                creditAuditService.logOrderRejected(userId, tenantId, customerId, limit,
+                        outstanding, openOrders, additionalAmount, after.subtract(limit), request);
+            } catch (Exception auditException) {
+                logger.warn("HaoyiDa sales-order credit rejection audit log failed", auditException);
+            }
+            String message = "客户信用额度不足（含未完成订单占用）：授信 "
+                    + limit.stripTrailingZeros().toPlainString()
+                    + "，当前应收 " + outstanding.stripTrailingZeros().toPlainString()
+                    + "，未完成订单占用 " + openOrders.stripTrailingZeros().toPlainString()
+                    + "，本单新增 " + additionalAmount.stripTrailingZeros().toPlainString()
                     + "，超过 " + after.subtract(limit).stripTrailingZeros().toPlainString();
             throw new BusinessRunTimeException(50991, message);
         }

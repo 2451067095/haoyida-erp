@@ -51,9 +51,12 @@ public class HaoyidaCustomerTermController {
         User user = requireTenantUser();
         Map<String, Object> term = customerTermService.get(user.getTenantId(), customerId);
         BigDecimal outstanding = customerTermService.outstandingReceivable(customerId);
+        BigDecimal openOrderAmount = customerTermService.outstandingSalesOrderAmount(
+                user.getTenantId(), customerId, null);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("customerId", customerId);
         data.put("outstanding", outstanding);
+        data.put("openOrderAmount", openOrderAmount);
         if (term == null) {
             data.put("configured", false);
             return result(200, "OK", data);
@@ -63,8 +66,9 @@ public class HaoyidaCustomerTermController {
         data.put("configured", true);
         data.put("enabled", enabled);
         data.put("creditLimit", creditLimit);
-        data.put("availableCredit", creditLimit.subtract(outstanding));
-        data.put("overLimit", outstanding.compareTo(creditLimit) > 0);
+        BigDecimal totalExposure = outstanding.add(openOrderAmount);
+        data.put("availableCredit", creditLimit.subtract(totalExposure));
+        data.put("overLimit", totalExposure.compareTo(creditLimit) > 0);
         return result(200, "OK", data);
     }
 

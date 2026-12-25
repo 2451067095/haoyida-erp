@@ -1263,6 +1263,13 @@ public class DepotHeadService {
                     userInfo.getTenantId(), depotHead.getOrganId(), getDebtByBill(depotHead),
                     userInfo.getId(), request);
         }
+        if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())
+                && BusinessConstants.SUB_TYPE_SALES_ORDER.equals(depotHead.getSubType())
+                && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            haoyidaCustomerTermService.checkCreditForSalesOrder(
+                    userInfo.getTenantId(), depotHead.getOrganId(), null,
+                    getDebtByBill(depotHead), userInfo.getId(), request);
+        }
         if(StringUtil.isNotEmpty(depotHead.getAccountIdList())){
             depotHead.setAccountIdList(depotHead.getAccountIdList().replace("[", "").replace("]", "").replaceAll("\"", ""));
         }
@@ -1380,6 +1387,13 @@ public class DepotHeadService {
                         userInfo.getTenantId(), depotHead.getOrganId(), increase,
                         userInfo.getId(), request);
             }
+        }
+        if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())
+                && BusinessConstants.SUB_TYPE_SALES_ORDER.equals(depotHead.getSubType())
+                && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            haoyidaCustomerTermService.checkCreditForSalesOrder(
+                    userInfo.getTenantId(), depotHead.getOrganId(), depotHead.getNumber(),
+                    getDebtByBill(depotHead), userInfo.getId(), request);
         }
         //获取之前的会员id
         Long preOrganId = getDepotHead(depotHead.getId()).getOrganId();

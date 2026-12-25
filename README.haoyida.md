@@ -54,6 +54,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [客户价/信用账期保存的原生操作日志](docs/haoyida/客户配置操作日志-20261225.md)
 - [信用拦截拒绝日志](docs/haoyida/信用拦截拒绝日志-20261225.md)
+- [客户信用v0.2：订单阶段占用与并发](docs/haoyida/订单信用占用-v0.2.md)
 - [非管理员写入拒绝实测](docs/haoyida/非管理员权限实测-20261225.md)
 - [多级审批插件依赖核查](docs/haoyida/审批插件核查-20261225.md)
 - [备份恢复演练](docs/haoyida/备份恢复演练-20261225.md)
@@ -80,6 +81,8 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - 销售退货已测1件退货：库存0→1、应收500→486，且确认退货折扣额必须为正（不是负）。
   现金退款/部分退/含税/成本毛利/跨月尚未验。
 - 客户价/信用账期有独立最小管理页，但没有原生 Vue 菜单页、细粒度权限、审批或保存端价格校验。
+- 信用现已覆盖新增/编辑销售出库及销售订单占用；订单占用按表头剩余金额汇总，非行级/含税精确分配，
+  草稿订单也占用额度（需业务确认）。不要据此声称完整信用控制已上线。
 
 ## 开源发布
 
