@@ -112,6 +112,21 @@ public class HaoyidaOrderProfitController {
         }
     }
 
+    @GetMapping("/by-warehouse")
+    public Map<String, Object> byWarehouse(@RequestParam(required = false) String beginDate,
+                                           @RequestParam(required = false) String endDate) throws Exception {
+        User user = requireTenantUser();
+        try {
+            LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
+            LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
+            return result(200, "OK", orderProfitService.summaryByWarehouse(user.getTenantId(), begin, end));
+        } catch (DateTimeParseException e) {
+            return result(400, "日期必须为YYYY-MM-DD", null);
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
     private User requireTenantUser() throws Exception {
         User user = userService.getCurrentUser();
         if (user == null || user.getTenantId() == null) {

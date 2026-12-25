@@ -441,6 +441,108 @@ public class HaoyidaOrderProfitService {
         return result;
     }
 
+    /**
+     * Read-only warehouse-level gross-profit summary, using line all_price and
+     * purchase cost. Order-level direct fees and header discounts are not
+     * allocated to warehouses; warnings/reconciliation are returned explicitly.
+     */
+    public Map<String, Object> summaryByWarehouse(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("仅租户账号可用");
+        }
+        LocalDate begin = beginDate == null ? LocalDate.of(1990, 1, 1) : beginDate;
+        LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        if (end.isBefore(begin)) {
+            throw new IllegalArgumentException("endDate 不能早于 beginDate");
+        }
+        String sql = "SELECT i.depot_id AS warehouseId, d.name AS warehouseName, " +
+                "COUNT(DISTINCT h.id) AS salesOutCount, " +
+                "COALESCE(SUM(i.basic_number),0) AS totalBasicQuantity, " +
+                "COALESCE(SUM(i.all_price),0) AS netSalesAmount, " +
+                "COALESCE(SUM(COALESCE(i.purchase_unit_price,0)*i.basic_number),0) AS productCost, " +
+                "COALESCE(SUM(i.tax_money),0) AS taxAmount, " +
+                "COALESCE(SUM(CASE WHEN i.basic_number>0 AND (i.purchase_unit_price IS NULL OR i.purchase_unit_price<=0) THEN 1 ELSE 0 END),0) AS missingCostLines " +
+                "FROM jsh_depot_head h JOIN jsh_depot_item i ON i.header_id=h.id AND i.tenant_id=h.tenant_id AND IFNULL(i.delete_flag,'0')<>'1' " +
+                "LEFT JOIN jsh_depot d ON d.id=i.depot_id AND d.tenant_id=i.tenant_id " +
+                "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
+                "AND h.oper_time>=? AND h.oper_time<? GROUP BY i.depot_id, d.name ORDER BY SUM(i.all_price) DESC";
+        List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId,
+                Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        BigDecimal totalNet = BigDecimal.ZERO;
+        BigDecimal totalCost = BigDecimal.ZERO;
+        BigDecimal totalTax = BigDecimal.ZERO;
+        long totalMissing = 0;
+        for (Map<String, Object> r : raw) {
+            BigDecimal net = decimal(r.get("netSalesAmount"));
+            BigDecimal cost = decimal(r.get("productCost"));
+            BigDecimal gross = net.subtract(cost);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("warehouseId", r.get("warehouseId") == null ? null : ((Number) r.get("warehouseId")).longValue());
+            row.put("warehouseName", r.get("warehouseName"));
+            row.put("salesOutCount", ((Number) r.get("salesOutCount")).longValue());
+            row.put("totalBasicQuantity", decimal(r.get("totalBasicQuantity")));
+            row.put("netSalesAmount", net);
+            row.put("productCost", cost);
+            row.put("productGrossProfit", gross);
+            row.put("grossMarginPercent", net.signum() == 0 ? null
+                    : gross.multiply(new BigDecimal("100")).divide(net, 2, RoundingMode.HALF_UP));
+            row.put("taxAmount", decimal(r.get("taxAmount")));
+            long missing = ((Number) r.get("missingCostLines")).longValue();
+            row.put("missingCostLines", missing);
+            row.put("costDataMissing", missing > 0);
+            rows.add(row);
+            totalNet = totalNet.add(net);
+            totalCost = totalCost.add(cost);
+            totalTax = totalTax.add(decimal(r.get("taxAmount")));
+            totalMissing += missing;
+        }
+        BigDecimal headerNet = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(h.discount_last_money),0) FROM jsh_depot_head h " +
+                        "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
+                        "AND h.oper_time>=? AND h.oper_time<?",
+                BigDecimal.class, tenantId, Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
+        if (headerNet == null) {
+            headerNet = BigDecimal.ZERO;
+        }
+        Long distinctSalesOutCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(DISTINCT h.id) FROM jsh_depot_head h JOIN jsh_depot_item i " +
+                        "ON i.header_id=h.id AND i.tenant_id=h.tenant_id AND IFNULL(i.delete_flag,'0')<>'1' " +
+                        "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
+                        "AND h.oper_time>=? AND h.oper_time<?",
+                Long.class, tenantId, Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
+        BigDecimal totalGross = totalNet.subtract(totalCost);
+        BigDecimal unallocated = headerNet.subtract(totalNet);
+        List<String> warnings = new ArrayList<>();
+        if (unallocated.signum() != 0) {
+            warnings.add("明细all_price合计与表头discount_last_money不一致（差额 "
+                    + unallocated.stripTrailingZeros().toPlainString()
+                    + "）；v0.1未分摊表头级优惠，仓库维度收入可能不等于表头口径");
+        }
+        warnings.add("订单直接费用为订单级记录，未分摊到仓库；本接口只到仓库商品毛利，不含直接费用");
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("salesOutCount", distinctSalesOutCount == null ? 0L : distinctSalesOutCount);
+        totals.put("netSalesAmount", totalNet);
+        totals.put("productCost", totalCost);
+        totals.put("productGrossProfit", totalGross);
+        totals.put("grossMarginPercent", totalNet.signum() == 0 ? null
+                : totalGross.multiply(new BigDecimal("100")).divide(totalNet, 2, RoundingMode.HALF_UP));
+        totals.put("taxAmount", totalTax);
+        totals.put("missingCostLines", totalMissing);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("beginDate", begin.toString());
+        result.put("endDate", end.toString());
+        result.put("groupBy", "warehouse");
+        result.put("rows", rows);
+        result.put("totals", totals);
+        result.put("headerNetSalesAmount", headerNet);
+        result.put("unallocatedHeaderDiscount", unallocated);
+        result.put("warnings", warnings);
+        result.put("finalNetProfit", false);
+        result.put("profitScope", "按仓库的商品毛利汇总（不含订单级直接费用，非企业最终净利润）");
+        return result;
+    }
+
     private BigDecimal nonNegative(String label, BigDecimal value) {
         if (value == null) {
             return BigDecimal.ZERO;
