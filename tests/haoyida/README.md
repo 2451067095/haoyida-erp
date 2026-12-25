@@ -14,6 +14,8 @@
   （500-400-30-10 应得贡献利润60，且 `finalNetProfit=false`）；不写业务数据。
 - 登录后读取订单利润按月份汇总（`groupBy=month`）并断言 `code=200`、rows为列表、
   至少有一张销售出库。只读，不写业务数据。
+- 登录后读取 `summary?groupBy=month&onlyAudited=true`，断言只统计已审核、
+  数量不超过全量（含草稿）口径。
 - 登录后读取按商品毛利汇总并断言 `code=200`、rows为列表、`finalNetProfit=false`。
 - 登录后读取按仓库毛利汇总并断言 `code=200`、rows为列表、`finalNetProfit=false`。
 - 登录后读取企业经营费用汇总并断言 `code=200`、有totalAmount、`finalNetProfit=false`。

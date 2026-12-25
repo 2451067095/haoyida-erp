@@ -70,13 +70,14 @@ public class HaoyidaOrderProfitController {
 
     @GetMapping("/by-customer")
     public Map<String, Object> byCustomer(@RequestParam(required = false) String beginDate,
-                                          @RequestParam(required = false) String endDate) throws Exception {
+                                          @RequestParam(required = false) String endDate,
+                                          @RequestParam(required = false, defaultValue = "false") boolean onlyAudited) throws Exception {
         User user = requireTenantUser();
         if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
-            return result(200, "OK", orderProfitService.summaryByCustomer(user.getTenantId(), begin, end));
+            return result(200, "OK", orderProfitService.summaryByCustomer(user.getTenantId(), begin, end, onlyAudited));
         } catch (DateTimeParseException e) {
             return result(400, "日期必须为YYYY-MM-DD", null);
         } catch (IllegalArgumentException e) {
@@ -87,13 +88,14 @@ public class HaoyidaOrderProfitController {
     @GetMapping("/summary")
     public Map<String, Object> summary(@RequestParam(required = false) String beginDate,
                                        @RequestParam(required = false) String endDate,
-                                       @RequestParam(required = false) String groupBy) throws Exception {
+                                       @RequestParam(required = false) String groupBy,
+                                       @RequestParam(required = false, defaultValue = "false") boolean onlyAudited) throws Exception {
         User user = requireTenantUser();
         if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
-            return result(200, "OK", orderProfitService.summaryByDimension(user.getTenantId(), begin, end, groupBy));
+            return result(200, "OK", orderProfitService.summaryByDimension(user.getTenantId(), begin, end, groupBy, onlyAudited));
         } catch (DateTimeParseException e) {
             return result(400, "日期必须为YYYY-MM-DD", null);
         } catch (IllegalArgumentException e) {
@@ -103,13 +105,14 @@ public class HaoyidaOrderProfitController {
 
     @GetMapping("/by-product")
     public Map<String, Object> byProduct(@RequestParam(required = false) String beginDate,
-                                         @RequestParam(required = false) String endDate) throws Exception {
+                                         @RequestParam(required = false) String endDate,
+                                         @RequestParam(required = false, defaultValue = "false") boolean onlyAudited) throws Exception {
         User user = requireTenantUser();
         if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
-            return result(200, "OK", orderProfitService.summaryByProduct(user.getTenantId(), begin, end));
+            return result(200, "OK", orderProfitService.summaryByProduct(user.getTenantId(), begin, end, onlyAudited));
         } catch (DateTimeParseException e) {
             return result(400, "日期必须为YYYY-MM-DD", null);
         } catch (IllegalArgumentException e) {
@@ -119,13 +122,14 @@ public class HaoyidaOrderProfitController {
 
     @GetMapping("/by-warehouse")
     public Map<String, Object> byWarehouse(@RequestParam(required = false) String beginDate,
-                                           @RequestParam(required = false) String endDate) throws Exception {
+                                           @RequestParam(required = false) String endDate,
+                                           @RequestParam(required = false, defaultValue = "false") boolean onlyAudited) throws Exception {
         User user = requireTenantUser();
         if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
         try {
             LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
             LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
-            return result(200, "OK", orderProfitService.summaryByWarehouse(user.getTenantId(), begin, end));
+            return result(200, "OK", orderProfitService.summaryByWarehouse(user.getTenantId(), begin, end, onlyAudited));
         } catch (DateTimeParseException e) {
             return result(400, "日期必须为YYYY-MM-DD", null);
         } catch (IllegalArgumentException e) {

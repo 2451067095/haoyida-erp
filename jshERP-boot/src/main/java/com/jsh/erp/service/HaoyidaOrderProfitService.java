@@ -137,6 +137,11 @@ public class HaoyidaOrderProfitService {
      * order-cost rows provide direct fees. This is not a final net-profit report.
      */
     public Map<String, Object> summaryByCustomer(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+        return summaryByCustomer(tenantId, beginDate, endDate, false);
+    }
+
+    public Map<String, Object> summaryByCustomer(Long tenantId, LocalDate beginDate, LocalDate endDate,
+                                                 boolean onlyAudited) {
         if (tenantId == null) {
             throw new IllegalArgumentException("仅租户账号可用");
         }
@@ -145,6 +150,7 @@ public class HaoyidaOrderProfitService {
         if (end.isBefore(begin)) {
             throw new IllegalArgumentException("endDate 不能早于 beginDate");
         }
+        String auditFilter = onlyAudited ? " AND h.status='1'" : "";
         String sql = "SELECT h.organ_id AS customerId, s.supplier AS customerName, " +
                 "COUNT(DISTINCT h.id) AS salesOutCount, " +
                 "COALESCE(SUM(h.discount_last_money),0) AS netSalesAmount, " +
@@ -161,7 +167,7 @@ public class HaoyidaOrderProfitService {
                 "FROM jsh_haoyida_order_cost WHERE tenant_id=? GROUP BY sales_out_id) f ON f.sales_out_id=h.id " +
                 "LEFT JOIN jsh_supplier s ON s.id=h.organ_id AND s.tenant_id=h.tenant_id " +
                 "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                "AND h.oper_time>=? AND h.oper_time<? GROUP BY h.organ_id, s.supplier ORDER BY h.organ_id";
+                "AND h.oper_time>=? AND h.oper_time<?" + auditFilter + " GROUP BY h.organ_id, s.supplier ORDER BY h.organ_id";
         List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId, tenantId, tenantId,
                 Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -216,11 +222,15 @@ public class HaoyidaOrderProfitService {
         result.put("beginDate", begin.toString());
         result.put("endDate", end.toString());
         result.put("groupBy", "customer");
+        result.put("onlyAudited", onlyAudited);
+        result.put("statusScope", onlyAudited ? "audited-only(status=1)" : "all-including-drafts");
         result.put("rows", rows);
         result.put("totals", totals);
         result.put("finalNetProfit", false);
         result.put("profitScope", "按客户的订单贡献利润汇总（非企业最终净利润）");
-        result.put("note", "所有未删除销售出库（含草稿）按日期范围汇总；直接费只含已启用持久化费用，未传/未存的手工费用不计");
+        result.put("note", onlyAudited
+                ? "仅已审核销售出库(status=1)按日期范围汇总；直接费只含已启用持久化费用"
+                : "所有未删除销售出库（含草稿）按日期范围汇总；直接费只含已启用持久化费用，未传/未存的手工费用不计");
         return result;
     }
 
@@ -231,10 +241,15 @@ public class HaoyidaOrderProfitService {
      */
     public Map<String, Object> summaryByDimension(Long tenantId, LocalDate beginDate, LocalDate endDate,
                                                   String requestedGroupBy) {
+        return summaryByDimension(tenantId, beginDate, endDate, requestedGroupBy, false);
+    }
+
+    public Map<String, Object> summaryByDimension(Long tenantId, LocalDate beginDate, LocalDate endDate,
+                                                  String requestedGroupBy, boolean onlyAudited) {
         String groupBy = requestedGroupBy == null || requestedGroupBy.trim().isEmpty()
                 ? "customer" : requestedGroupBy.trim();
         if ("customer".equals(groupBy)) {
-            Map<String, Object> result = summaryByCustomer(tenantId, beginDate, endDate);
+            Map<String, Object> result = summaryByCustomer(tenantId, beginDate, endDate, onlyAudited);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("rows");
             for (Map<String, Object> row : rows) {
@@ -251,6 +266,7 @@ public class HaoyidaOrderProfitService {
         if (end.isBefore(begin)) {
             throw new IllegalArgumentException("endDate 不能早于 beginDate");
         }
+        String auditFilter = onlyAudited ? " AND h.status='1'" : "";
         String keyExpr;
         String scope;
         if ("salesman".equals(groupBy)) {
@@ -277,7 +293,7 @@ public class HaoyidaOrderProfitService {
                 "LEFT JOIN (SELECT sales_out_id, SUM(CASE WHEN enabled=1 THEN amount ELSE 0 END) fees " +
                 "FROM jsh_haoyida_order_cost WHERE tenant_id=? GROUP BY sales_out_id) f ON f.sales_out_id=h.id " +
                 "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                "AND h.oper_time>=? AND h.oper_time<? GROUP BY " + keyExpr + " ORDER BY groupKey";
+                "AND h.oper_time>=? AND h.oper_time<?" + auditFilter + " GROUP BY " + keyExpr + " ORDER BY groupKey";
         List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId, tenantId, tenantId,
                 Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -331,11 +347,15 @@ public class HaoyidaOrderProfitService {
         result.put("beginDate", begin.toString());
         result.put("endDate", end.toString());
         result.put("groupBy", groupBy);
+        result.put("onlyAudited", onlyAudited);
+        result.put("statusScope", onlyAudited ? "audited-only(status=1)" : "all-including-drafts");
         result.put("rows", rows);
         result.put("totals", totals);
         result.put("finalNetProfit", false);
         result.put("profitScope", "按" + scope + "的订单贡献利润汇总（非企业最终净利润）");
-        result.put("note", "所有未删除销售出库（含草稿）按日期范围汇总；直接费只含已启用持久化费用");
+        result.put("note", onlyAudited
+                ? "仅已审核销售出库(status=1)按日期范围汇总；直接费只含已启用持久化费用"
+                : "所有未删除销售出库（含草稿）按日期范围汇总；直接费只含已启用持久化费用");
         return result;
     }
 
@@ -345,6 +365,11 @@ public class HaoyidaOrderProfitService {
      * fees are not allocated to products and are surfaced as warnings/reconciliation.
      */
     public Map<String, Object> summaryByProduct(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+        return summaryByProduct(tenantId, beginDate, endDate, false);
+    }
+
+    public Map<String, Object> summaryByProduct(Long tenantId, LocalDate beginDate, LocalDate endDate,
+                                                boolean onlyAudited) {
         if (tenantId == null) {
             throw new IllegalArgumentException("仅租户账号可用");
         }
@@ -353,6 +378,7 @@ public class HaoyidaOrderProfitService {
         if (end.isBefore(begin)) {
             throw new IllegalArgumentException("endDate 不能早于 beginDate");
         }
+        String auditFilter = onlyAudited ? " AND h.status='1'" : "";
         String sql = "SELECT i.material_id AS materialId, m.name AS materialName, " +
                 "COUNT(DISTINCT h.id) AS salesOutCount, " +
                 "COALESCE(SUM(i.basic_number),0) AS totalBasicQuantity, " +
@@ -363,7 +389,7 @@ public class HaoyidaOrderProfitService {
                 "FROM jsh_depot_head h JOIN jsh_depot_item i ON i.header_id=h.id AND i.tenant_id=h.tenant_id AND IFNULL(i.delete_flag,'0')<>'1' " +
                 "LEFT JOIN jsh_material m ON m.id=i.material_id AND m.tenant_id=i.tenant_id " +
                 "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                "AND h.oper_time>=? AND h.oper_time<? GROUP BY i.material_id, m.name ORDER BY SUM(i.all_price) DESC";
+                "AND h.oper_time>=? AND h.oper_time<?" + auditFilter + " GROUP BY i.material_id, m.name ORDER BY SUM(i.all_price) DESC";
         List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId,
                 Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -398,7 +424,7 @@ public class HaoyidaOrderProfitService {
         BigDecimal headerNet = jdbcTemplate.queryForObject(
                 "SELECT COALESCE(SUM(h.discount_last_money),0) FROM jsh_depot_head h " +
                         "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                        "AND h.oper_time>=? AND h.oper_time<?",
+                        "AND h.oper_time>=? AND h.oper_time<?" + auditFilter,
                 BigDecimal.class, tenantId, Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         if (headerNet == null) {
             headerNet = BigDecimal.ZERO;
@@ -407,7 +433,7 @@ public class HaoyidaOrderProfitService {
                 "SELECT COUNT(DISTINCT h.id) FROM jsh_depot_head h JOIN jsh_depot_item i " +
                         "ON i.header_id=h.id AND i.tenant_id=h.tenant_id AND IFNULL(i.delete_flag,'0')<>'1' " +
                         "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                        "AND h.oper_time>=? AND h.oper_time<?",
+                        "AND h.oper_time>=? AND h.oper_time<?" + auditFilter,
                 Long.class, tenantId, Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         BigDecimal totalGross = totalNet.subtract(totalCost);
         BigDecimal unallocated = headerNet.subtract(totalNet);
@@ -431,6 +457,8 @@ public class HaoyidaOrderProfitService {
         result.put("beginDate", begin.toString());
         result.put("endDate", end.toString());
         result.put("groupBy", "product");
+        result.put("onlyAudited", onlyAudited);
+        result.put("statusScope", onlyAudited ? "audited-only(status=1)" : "all-including-drafts");
         result.put("rows", rows);
         result.put("totals", totals);
         result.put("headerNetSalesAmount", headerNet);
@@ -447,6 +475,11 @@ public class HaoyidaOrderProfitService {
      * allocated to warehouses; warnings/reconciliation are returned explicitly.
      */
     public Map<String, Object> summaryByWarehouse(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+        return summaryByWarehouse(tenantId, beginDate, endDate, false);
+    }
+
+    public Map<String, Object> summaryByWarehouse(Long tenantId, LocalDate beginDate, LocalDate endDate,
+                                                  boolean onlyAudited) {
         if (tenantId == null) {
             throw new IllegalArgumentException("仅租户账号可用");
         }
@@ -455,6 +488,7 @@ public class HaoyidaOrderProfitService {
         if (end.isBefore(begin)) {
             throw new IllegalArgumentException("endDate 不能早于 beginDate");
         }
+        String auditFilter = onlyAudited ? " AND h.status='1'" : "";
         String sql = "SELECT i.depot_id AS warehouseId, d.name AS warehouseName, " +
                 "COUNT(DISTINCT h.id) AS salesOutCount, " +
                 "COALESCE(SUM(i.basic_number),0) AS totalBasicQuantity, " +
@@ -465,7 +499,7 @@ public class HaoyidaOrderProfitService {
                 "FROM jsh_depot_head h JOIN jsh_depot_item i ON i.header_id=h.id AND i.tenant_id=h.tenant_id AND IFNULL(i.delete_flag,'0')<>'1' " +
                 "LEFT JOIN jsh_depot d ON d.id=i.depot_id AND d.tenant_id=i.tenant_id " +
                 "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                "AND h.oper_time>=? AND h.oper_time<? GROUP BY i.depot_id, d.name ORDER BY SUM(i.all_price) DESC";
+                "AND h.oper_time>=? AND h.oper_time<?" + auditFilter + " GROUP BY i.depot_id, d.name ORDER BY SUM(i.all_price) DESC";
         List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId,
                 Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -500,7 +534,7 @@ public class HaoyidaOrderProfitService {
         BigDecimal headerNet = jdbcTemplate.queryForObject(
                 "SELECT COALESCE(SUM(h.discount_last_money),0) FROM jsh_depot_head h " +
                         "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                        "AND h.oper_time>=? AND h.oper_time<?",
+                        "AND h.oper_time>=? AND h.oper_time<?" + auditFilter,
                 BigDecimal.class, tenantId, Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         if (headerNet == null) {
             headerNet = BigDecimal.ZERO;
@@ -509,7 +543,7 @@ public class HaoyidaOrderProfitService {
                 "SELECT COUNT(DISTINCT h.id) FROM jsh_depot_head h JOIN jsh_depot_item i " +
                         "ON i.header_id=h.id AND i.tenant_id=h.tenant_id AND IFNULL(i.delete_flag,'0')<>'1' " +
                         "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
-                        "AND h.oper_time>=? AND h.oper_time<?",
+                        "AND h.oper_time>=? AND h.oper_time<?" + auditFilter,
                 Long.class, tenantId, Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
         BigDecimal totalGross = totalNet.subtract(totalCost);
         BigDecimal unallocated = headerNet.subtract(totalNet);
@@ -533,6 +567,8 @@ public class HaoyidaOrderProfitService {
         result.put("beginDate", begin.toString());
         result.put("endDate", end.toString());
         result.put("groupBy", "warehouse");
+        result.put("onlyAudited", onlyAudited);
+        result.put("statusScope", onlyAudited ? "audited-only(status=1)" : "all-including-drafts");
         result.put("rows", rows);
         result.put("totals", totals);
         result.put("headerNetSalesAmount", headerNet);

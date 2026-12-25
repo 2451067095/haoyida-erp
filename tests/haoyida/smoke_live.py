@@ -137,6 +137,9 @@ def main():
     summary = call("/haoyida/order-profit/summary?groupBy=month", token=token)
     assert summary["code"] == 200 and isinstance(summary["data"]["rows"], list), summary
     assert summary["data"]["totals"]["salesOutCount"] >= 1, summary
+    audited_summary = call("/haoyida/order-profit/summary?groupBy=month&onlyAudited=true", token=token)
+    assert audited_summary["code"] == 200 and audited_summary["data"]["onlyAudited"] is True, audited_summary
+    assert audited_summary["data"]["totals"]["salesOutCount"] <= summary["data"]["totals"]["salesOutCount"], audited_summary
     by_product = call("/haoyida/order-profit/by-product", token=token)
     assert by_product["code"] == 200 and isinstance(by_product["data"]["rows"], list), by_product
     assert by_product["data"]["finalNetProfit"] is False, by_product
