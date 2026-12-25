@@ -57,7 +57,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [客户信用v0.2：订单阶段占用与并发](docs/haoyida/订单信用占用-v0.2.md)
 - [订单贡献利润 v0.1（只读，不是企业最终净利润）](docs/haoyida/订单贡献利润-v0.1.md)
 - [订单直接费用持久化 v0.1](docs/haoyida/订单直接费用-v0.1.md)
-- [按客户汇总订单贡献利润 v0.1（只读）](docs/haoyida/客户贡献利润汇总-v0.1.md)
+- [客户/业务员/月份贡献利润汇总 v0.1（只读）](docs/haoyida/客户贡献利润汇总-v0.1.md)
 - [已关联销售订单的草稿出库不能改/删关联（缺陷与护栏）](docs/haoyida/出库关联订单修改防护-20261225.md)
 - [非管理员写入拒绝实测](docs/haoyida/非管理员权限实测-20261225.md)
 - [多级审批插件依赖核查](docs/haoyida/审批插件核查-20261225.md)

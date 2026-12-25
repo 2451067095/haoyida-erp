@@ -224,6 +224,121 @@ public class HaoyidaOrderProfitService {
         return result;
     }
 
+    /**
+     * Same read-only contribution-profit summary grouped by customer, salesman
+     * or calendar month. The grouping expression is selected from a fixed
+     * whitelist; it is never built from caller text.
+     */
+    public Map<String, Object> summaryByDimension(Long tenantId, LocalDate beginDate, LocalDate endDate,
+                                                  String requestedGroupBy) {
+        String groupBy = requestedGroupBy == null || requestedGroupBy.trim().isEmpty()
+                ? "customer" : requestedGroupBy.trim();
+        if ("customer".equals(groupBy)) {
+            Map<String, Object> result = summaryByCustomer(tenantId, beginDate, endDate);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("rows");
+            for (Map<String, Object> row : rows) {
+                row.put("groupKey", row.get("customerId"));
+                row.put("groupName", row.get("customerName"));
+            }
+            return result;
+        }
+        if (tenantId == null) {
+            throw new IllegalArgumentException("仅租户账号可用");
+        }
+        LocalDate begin = beginDate == null ? LocalDate.of(1990, 1, 1) : beginDate;
+        LocalDate end = endDate == null ? LocalDate.now() : endDate;
+        if (end.isBefore(begin)) {
+            throw new IllegalArgumentException("endDate 不能早于 beginDate");
+        }
+        String keyExpr;
+        String scope;
+        if ("salesman".equals(groupBy)) {
+            keyExpr = "COALESCE(NULLIF(TRIM(h.sales_man),''),'未指定')";
+            scope = "业务员";
+        } else if ("month".equals(groupBy)) {
+            keyExpr = "DATE_FORMAT(h.oper_time,'%Y-%m')";
+            scope = "月份";
+        } else {
+            throw new IllegalArgumentException("groupBy 只能是 customer/salesman/month");
+        }
+        String sql = "SELECT " + keyExpr + " AS groupKey, " + keyExpr + " AS groupName, " +
+                "COUNT(DISTINCT h.id) AS salesOutCount, " +
+                "COALESCE(SUM(h.discount_last_money),0) AS netSalesAmount, " +
+                "COALESCE(SUM(x.cost),0) AS productCost, " +
+                "COALESCE(SUM(x.tax),0) AS taxAmount, " +
+                "COALESCE(SUM(x.missing),0) AS missingCostLines, " +
+                "COALESCE(SUM(f.fees),0) AS storedDirectFees " +
+                "FROM jsh_depot_head h " +
+                "JOIN (SELECT header_id, " +
+                "SUM(COALESCE(purchase_unit_price,0)*basic_number) cost, SUM(COALESCE(tax_money,0)) tax, " +
+                "SUM(CASE WHEN basic_number>0 AND (purchase_unit_price IS NULL OR purchase_unit_price<=0) THEN 1 ELSE 0 END) missing " +
+                "FROM jsh_depot_item WHERE tenant_id=? AND IFNULL(delete_flag,'0')<>'1' GROUP BY header_id) x ON x.header_id=h.id " +
+                "LEFT JOIN (SELECT sales_out_id, SUM(CASE WHEN enabled=1 THEN amount ELSE 0 END) fees " +
+                "FROM jsh_haoyida_order_cost WHERE tenant_id=? GROUP BY sales_out_id) f ON f.sales_out_id=h.id " +
+                "WHERE h.tenant_id=? AND h.type='出库' AND h.sub_type='销售' AND IFNULL(h.delete_flag,'0')<>'1' " +
+                "AND h.oper_time>=? AND h.oper_time<? GROUP BY " + keyExpr + " ORDER BY groupKey";
+        List<Map<String, Object>> raw = jdbcTemplate.queryForList(sql, tenantId, tenantId, tenantId,
+                Date.valueOf(begin), Date.valueOf(end.plusDays(1)));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        BigDecimal totalNet = BigDecimal.ZERO;
+        BigDecimal totalCost = BigDecimal.ZERO;
+        BigDecimal totalFees = BigDecimal.ZERO;
+        BigDecimal totalTax = BigDecimal.ZERO;
+        long totalCount = 0;
+        long totalMissing = 0;
+        for (Map<String, Object> r : raw) {
+            BigDecimal net = decimal(r.get("netSalesAmount"));
+            BigDecimal cost = decimal(r.get("productCost"));
+            BigDecimal fees = decimal(r.get("storedDirectFees"));
+            BigDecimal gross = net.subtract(cost);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("groupKey", r.get("groupKey"));
+            row.put("groupName", r.get("groupName"));
+            row.put("salesOutCount", ((Number) r.get("salesOutCount")).longValue());
+            row.put("netSalesAmount", net);
+            row.put("productCost", cost);
+            row.put("productGrossProfit", gross);
+            row.put("grossMarginPercent", net.signum() == 0 ? null
+                    : gross.multiply(new BigDecimal("100")).divide(net, 2, RoundingMode.HALF_UP));
+            row.put("storedDirectFees", fees);
+            row.put("contributionProfit", gross.subtract(fees));
+            row.put("taxAmount", decimal(r.get("taxAmount")));
+            long missing = ((Number) r.get("missingCostLines")).longValue();
+            row.put("missingCostLines", missing);
+            row.put("costDataMissing", missing > 0);
+            rows.add(row);
+            totalNet = totalNet.add(net);
+            totalCost = totalCost.add(cost);
+            totalFees = totalFees.add(fees);
+            totalTax = totalTax.add(decimal(r.get("taxAmount")));
+            totalCount += ((Number) r.get("salesOutCount")).longValue();
+            totalMissing += missing;
+        }
+        BigDecimal totalGross = totalNet.subtract(totalCost);
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("salesOutCount", totalCount);
+        totals.put("netSalesAmount", totalNet);
+        totals.put("productCost", totalCost);
+        totals.put("productGrossProfit", totalGross);
+        totals.put("grossMarginPercent", totalNet.signum() == 0 ? null
+                : totalGross.multiply(new BigDecimal("100")).divide(totalNet, 2, RoundingMode.HALF_UP));
+        totals.put("storedDirectFees", totalFees);
+        totals.put("contributionProfit", totalGross.subtract(totalFees));
+        totals.put("taxAmount", totalTax);
+        totals.put("missingCostLines", totalMissing);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("beginDate", begin.toString());
+        result.put("endDate", end.toString());
+        result.put("groupBy", groupBy);
+        result.put("rows", rows);
+        result.put("totals", totals);
+        result.put("finalNetProfit", false);
+        result.put("profitScope", "按" + scope + "的订单贡献利润汇总（非企业最终净利润）");
+        result.put("note", "所有未删除销售出库（含草稿）按日期范围汇总；直接费只含已启用持久化费用");
+        return result;
+    }
+
     private BigDecimal nonNegative(String label, BigDecimal value) {
         if (value == null) {
             return BigDecimal.ZERO;
