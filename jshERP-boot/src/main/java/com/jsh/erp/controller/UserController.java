@@ -237,6 +237,27 @@ public class UserController extends BaseController {
         Map<String, Object> objectMap = new HashMap<>();
         Long id = jsonObject.getLong("id");
         String md5Pwd = jsonObject.getString("password");
+        Object currentUserIdObj = redisService.getObjectFromSessionByKey(request, "userId");
+        if (currentUserIdObj == null) {
+            objectMap.put("status", false);
+            return returnJson(objectMap, "请先登录", ErpInfo.ERROR.code);
+        }
+        Long currentUserId = Long.parseLong(currentUserIdObj.toString());
+        User currentUser = userService.getUser(currentUserId);
+        if (!isTenantAdministrator(currentUser)) {
+            objectMap.put("status", false);
+            return returnJson(objectMap, "仅租户管理员可重置用户密码", ErpInfo.ERROR.code);
+        }
+        User targetUser = userService.getUser(id);
+        if (targetUser == null) {
+            objectMap.put("status", false);
+            return returnJson(objectMap, "用户不存在或不属于当前租户", ErpInfo.ERROR.code);
+        }
+        if (!Long.valueOf(0L).equals(currentUser.getTenantId())
+                && !currentUser.getTenantId().equals(targetUser.getTenantId())) {
+            objectMap.put("status", false);
+            return returnJson(objectMap, "不能重置其他租户的用户密码", ErpInfo.ERROR.code);
+        }
         int update = userService.resetPwd(md5Pwd, id, request);
         if(update > 0) {
             return returnJson(objectMap, SUCCESS, ErpInfo.OK.code);
@@ -255,6 +276,11 @@ public class UserController extends BaseController {
             Long userId = jsonObject.getLong("userId");
             String oldpwd = jsonObject.getString("oldpassword");
             String password = jsonObject.getString("password");
+            Object currentUserIdObj = redisService.getObjectFromSessionByKey(request, "userId");
+            if (currentUserIdObj == null || !Long.valueOf(currentUserIdObj.toString()).equals(userId)) {
+                objectMap.put("status", false);
+                return returnJson(objectMap, "只能修改自己的密码", ErpInfo.ERROR.code);
+            }
             User user = userService.getUser(userId);
             //必须和原始密码一致才可以更新密码
             if (passwordHasher.matches(oldpwd, user.getPassword())) {
@@ -278,6 +304,11 @@ public class UserController extends BaseController {
             objectMap.put("status", flag);
             return returnJson(objectMap, ERROR, ErpInfo.ERROR.code);
         }
+    }
+
+    private boolean isTenantAdministrator(User user) {
+        return user != null && user.getId() != null
+                && (user.getId().equals(user.getTenantId()) || Long.valueOf(0L).equals(user.getTenantId()));
     }
 
     /**
