@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>耗易达扩展管理 · 客户价格与信用账期</title>
+  <style>
+    :root { color-scheme: light; font-family: "Microsoft YaHei", system-ui, sans-serif; }
+    body { margin: 0; background: #f3f6f8; color: #213547; }
+    header { background: #1c5e91; color: white; padding: 18px 28px; }
+    h1 { font-size: 21px; margin: 0 0 4px; }
+    main { max-width: 1240px; margin: 22px auto; padding: 0 18px; }
+    .notice { background: #fff7df; border: 1px solid #e6d295; padding: 12px 16px; border-radius: 6px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    section { background: white; border: 1px solid #d8e1e8; border-radius: 8px; padding: 18px; min-width: 0; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    h2 { font-size: 18px; margin-top: 0; }
+    label { display: inline-block; margin: 6px 10px 6px 0; font-size: 13px; }
+    input[type=text], input[type=number], input[type=date] { display: block; margin-top: 4px; padding: 6px 8px; border: 1px solid #aebbc6; border-radius: 4px; min-width: 120px; }
+    select { padding: 6px; }
+    button { background: #1c5e91; border: 0; border-radius: 4px; color: white; padding: 8px 15px; cursor: pointer; }
+    button.secondary { background: #5d6b77; }
+    button:disabled { opacity: .5; cursor: default; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid #e7edf2; vertical-align: top; }
+    .msg { margin: 10px 0 0; padding: 8px 12px; min-height: 18px; border-radius: 4px; }
+    .ok { background: #e9f6ee; color: #196337; }
+    .err { background: #fdecec; color: #a32020; }
+    .muted { color: #697781; font-size: 13px; }
+    code { background: #eef3f7; padding: 1px 4px; border-radius: 3px; }
+    .wide { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>耗易达扩展管理（最小后台）</h1>
+  <div>客户专属价格 / 客户信用与账期 · 华夏ERP 3.6-SNAPSHOT 二次开发</div>
+</header>
+<main>
+  <div id="loginNotice" class="notice" hidden>
+    尚未检测到华夏ERP登录会话。请先打开 <a href="/user/login">/user/login</a> 登录，再返回刷新本页。
+  </div>
+  <div class="notice">
+    这是供开发/验收使用的独立管理页，不在原生左侧菜单内。修改会写入当前租户，请输入核对后的客户/商品 ID。
+    客户价格只在“新增/编辑出库”的信用拦截和原生取价时使用，仍不是完整价格权限体系。
+  </div>
+  <div id="globalMsg" class="msg"></div>
+  <div class="grid">
+    <section class="wide">
+      <h2>客户专属价格</h2>
+      <p class="muted">有效日期内，销售类取价优先于原生“最近成交价/批发价”；同一(客户,商品,单位)重复保存即更新（对应后端 v0.1）。</p>
+      <div>
+        <label>客户 ID<input id="pCustomer" type="number" min="1" value="58"></label>
+        <label>商品 ID<input id="pMaterial" type="number" min="1" value="619"></label>
+        <label>单位<input id="pUom" type="text" value="件" maxlength="50"></label>
+        <label>客户价<input id="pPrice" type="number" step="0.000001" min="0.000001" value="13.5"></label>
+        <label>生效日<input id="pFrom" type="date" value="2026-12-01"></label>
+        <label>失效日<input id="pTo" type="date" value="2026-12-31"></label>
+        <label>启用<select id="pEnabled"><option value="1">是</option><option value="0">否</option></select></label>
+      </div>
+      <button id="pSave">保存客户价</button>
+      <div id="pMsg" class="msg"></div>
+      <table>
+        <thead><tr><th>客户</th><th>商品</th><th>单位</th><th>客户价</th><th>生效日</th><th>失效日</th><th>启用</th></tr></thead>
+        <tbody id="pRows"></tbody>
+      </table>
+    </section>
+    <section>
+      <h2>客户信用与账期</h2>
+      <p class="muted">信用限额用于新增/增额销售出库；到期日按自然日加账期天数，节假日未处理。</p>
+      <div>
+        <label>客户 ID<input id="tCustomer" type="number" min="1" value="58"></label>
+        <label>信用额度<input id="tLimit" type="number" step="0.000001" min="0" value="500"></label>
+        <label>账期天数<input id="tGrace" type="number" min="0" max="365" value="30"></label>
+        <label>启用<select id="tEnabled"><option value="1">是</option><option value="0">否</option></select></label>
+      </div>
+      <button id="tSave">保存信用账期</button>
+      <button id="tStatus" class="secondary">查询实时信用状态</button>
+      <div id="tMsg" class="msg"></div>
+      <div id="tStatusBox" class="muted"></div>
+      <table>
+        <thead><tr><th>客户</th><th>额度</th><th>天数</th><th>启用</th></tr></thead>
+        <tbody id="tRows"></tbody>
+      </table>
+    </section>
+    <section>
+      <h2>到期日试算</h2>
+      <p class="muted">只按配置账期天数试算；未接入发票日期、节假日、分期。</p>
+      <div>
+        <label>客户 ID<input id="dCustomer" type="number" min="1" value="58"></label>
+        <label>单据日期<input id="dDate" type="date" value="2026-12-25"></label>
+      </div>
+      <button id="dCalc">计算到期日</button>
+      <div id="dMsg" class="msg"></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var API = '/jshERP-boot';
+  function token() {
+    try {
+      var raw = window.localStorage.getItem('pro__Access-Token');
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.value ? parsed.value : null;
+    } catch (e) { return null; }
+  }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function msg(id, text, cls) {
+    var el = document.getElementById(id);
+    el.textContent = text || '';
+    el.className = 'msg' + (cls ? ' ' + cls : '');
+  }
+  async function request(path, options) {
+    options = options || {};
+    var headers = {'X-Access-Token': token() || '', 'Accept': 'application/json'};
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';
+    var resp = await fetch(API + path, {
+      method: options.method || 'GET', headers: headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+    var text = await resp.text();
+    var json;
+    try { json = JSON.parse(text); } catch (e) { throw new Error('HTTP ' + resp.status + '：' + text.slice(0, 160)); }
+    if (json.code !== undefined && json.code !== 200) {
+      throw new Error((json.data && json.data.message) || json.msg || ('业务码 ' + json.code));
+    }
+    return json;
+  }
+  function num(id) { return Number(document.getElementById(id).value); }
+  function text(id) { return document.getElementById(id).value.trim(); }
+  async function loadPrices() {
+    var res = await request('/haoyida/customer-price/list');
+    var rows = res.data || [];
+    document.getElementById('pRows').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + esc(r.customerId) + '</td><td>' + esc(r.materialId) + '</td><td>' + esc(r.uom) +
+        '</td><td>' + esc(r.price) + '</td><td>' + esc(r.validFrom) + '</td><td>' + esc(r.validTo || '—') +
+        '</td><td>' + esc(r.enabled) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7">暂无客户价协议</td></tr>';
+  }
+  async function loadTerms() {
+    var res = await request('/haoyida/customer-term/list');
+    var rows = res.data || [];
+    document.getElementById('tRows').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + esc(r.customerId) + '</td><td>' + esc(r.creditLimit) + '</td><td>' + esc(r.graceDays) +
+        '</td><td>' + esc(r.enabled) + '</td></tr>';
+    }).join('') : '<tr><td colspan="4">暂无信用账期配置</td></tr>';
+  }
+  async function refresh() {
+    if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
+    document.getElementById('loginNotice').hidden = true;
+    try { await Promise.all([loadPrices(), loadTerms()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
+  }
+  document.getElementById('pSave').onclick = async function () {
+    try {
+      var body = {customerId: num('pCustomer'), materialId: num('pMaterial'), uom: text('pUom'),
+        price: num('pPrice'), validFrom: text('pFrom'), validTo: text('pTo'), enabled: num('pEnabled')};
+      await request('/haoyida/customer-price/save', {method: 'POST', body: body});
+      msg('pMsg', '客户价已保存', 'ok'); await loadPrices();
+    } catch (e) { msg('pMsg', '保存失败：' + e.message, 'err'); }
+  };
+  document.getElementById('tSave').onclick = async function () {
+    try {
+      var body = {customerId: num('tCustomer'), creditLimit: num('tLimit'), graceDays: num('tGrace'), enabled: num('tEnabled')};
+      await request('/haoyida/customer-term/save', {method: 'POST', body: body});
+      msg('tMsg', '信用账期已保存', 'ok'); await loadTerms();
+    } catch (e) { msg('tMsg', '保存失败：' + e.message, 'err'); }
+  };
+  document.getElementById('tStatus').onclick = async function () {
+    try {
+      var res = await request('/haoyida/customer-term/credit-status?customerId=' + encodeURIComponent(num('tCustomer')));
+      var d = res.data || {};
+      document.getElementById('tStatusBox').textContent = d.configured ?
+        '应收 ' + d.outstanding + '；可用 ' + d.availableCredit + '；超额：' + (d.overLimit ? '是' : '否') :
+        '未配置信用账期；当前应收 ' + d.outstanding;
+    } catch (e) { msg('tMsg', '查询失败：' + e.message, 'err'); }
+  };
+  document.getElementById('dCalc').onclick = async function () {
+    try {
+      var res = await request('/haoyida/customer-term/due-date?customerId=' + encodeURIComponent(num('dCustomer')) +
+        '&billDate=' + encodeURIComponent(text('dDate')));
+      msg('dMsg', '账期 ' + res.data.graceDays + ' 天，到期日：' + res.data.dueDate, 'ok');
+    } catch (e) { msg('dMsg', '试算失败：' + e.message, 'err'); }
+  };
+  window.addEventListener('DOMContentLoaded', refresh);
+})();
+</script>
+</body>
+</html>
