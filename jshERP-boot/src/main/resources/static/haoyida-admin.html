@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>耗易达扩展管理 · 客户价格与信用账期</title>
+  <title>耗易达扩展管理 · 客户价格、信用账期与订单费用</title>
   <style>
     :root { color-scheme: light; font-family: "Microsoft YaHei", system-ui, sans-serif; }
     body { margin: 0; background: #f3f6f8; color: #213547; }
@@ -34,7 +34,7 @@
 <body>
 <header>
   <h1>耗易达扩展管理（最小后台）</h1>
-  <div>客户专属价格 / 客户信用与账期 · 华夏ERP 3.6-SNAPSHOT 二次开发</div>
+  <div>客户专属价格 / 客户信用与账期 / 订单直接费用与贡献利润 · 华夏ERP 3.6-SNAPSHOT 二次开发</div>
 </header>
 <main>
   <div id="loginNotice" class="notice" hidden>
@@ -63,6 +63,30 @@
       <table>
         <thead><tr><th>客户</th><th>商品</th><th>单位</th><th>客户价</th><th>生效日</th><th>失效日</th><th>启用</th></tr></thead>
         <tbody id="pRows"></tbody>
+      </table>
+    </section>
+    <section class="wide">
+      <h2>订单直接费用与贡献利润</h2>
+      <p class="muted">按销售出库保存5类直接费用（仅租户管理员可写）；已启用费用会自动加入订单贡献利润测算。
+        结果不是企业最终净利润，未完成成本法/期间费用/审批。</p>
+      <div>
+        <label>销售出库单号<input id="cOrder" type="text" value="XSCK00000000687" maxlength="64"></label>
+        <label>费用类型<select id="cType">
+          <option value="delivery">配送</option><option value="packaging">包装</option>
+          <option value="commission">业务员提成</option><option value="gift">赠品</option>
+          <option value="other">其它直接费用</option></select></label>
+        <label>金额<input id="cAmount" type="number" step="0.000001" min="0" value="0"></label>
+        <label>备注<input id="cRemark" type="text" maxlength="200" value=""></label>
+        <label>启用<select id="cEnabled"><option value="1">是</option><option value="0">否</option></select></label>
+      </div>
+      <button id="cSave">保存订单直接费用</button>
+      <button id="cLoad" class="secondary">查询该单费用</button>
+      <button id="cProfit" class="secondary">计算订单贡献利润</button>
+      <div id="cMsg" class="msg"></div>
+      <div id="cProfitBox" class="muted"></div>
+      <table>
+        <thead><tr><th>类型</th><th>金额</th><th>启用</th><th>备注</th></tr></thead>
+        <tbody id="cRows"></tbody>
       </table>
     </section>
     <section>
@@ -136,6 +160,7 @@
   }
   function num(id) { return Number(document.getElementById(id).value); }
   function text(id) { return document.getElementById(id).value.trim(); }
+  var costNames = {delivery:'配送', packaging:'包装', commission:'业务员提成', gift:'赠品', other:'其它直接费用'};
   async function loadPrices() {
     var res = await request('/haoyida/customer-price/list');
     var rows = res.data || [];
@@ -153,10 +178,18 @@
         '</td><td>' + esc(r.enabled) + '</td></tr>';
     }).join('') : '<tr><td colspan="4">暂无信用账期配置</td></tr>';
   }
+  async function loadCosts() {
+    var res = await request('/haoyida/order-cost/list?salesOutNumber=' + encodeURIComponent(text('cOrder')));
+    var rows = res.data || [];
+    document.getElementById('cRows').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + esc(costNames[r.costType] || r.costType) + '</td><td>' + esc(r.amount) +
+        '</td><td>' + esc(r.enabled) + '</td><td>' + esc(r.remark || '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="4">该销售出库暂无直接费用</td></tr>';
+  }
   async function refresh() {
     if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
     document.getElementById('loginNotice').hidden = true;
-    try { await Promise.all([loadPrices(), loadTerms()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    try { await Promise.all([loadPrices(), loadTerms(), loadCosts()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
     catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
   }
   document.getElementById('pSave').onclick = async function () {
@@ -191,6 +224,30 @@
         '&billDate=' + encodeURIComponent(text('dDate')));
       msg('dMsg', '账期 ' + res.data.graceDays + ' 天，到期日：' + res.data.dueDate, 'ok');
     } catch (e) { msg('dMsg', '试算失败：' + e.message, 'err'); }
+  };
+  document.getElementById('cLoad').onclick = async function () {
+    try { await loadCosts(); msg('cMsg', '已加载该销售出库的直接费用', 'ok'); }
+    catch (e) { msg('cMsg', '查询失败：' + e.message, 'err'); }
+  };
+  document.getElementById('cSave').onclick = async function () {
+    try {
+      var body = {salesOutNumber: text('cOrder'), costType: text('cType'), amount: num('cAmount'),
+        remark: text('cRemark'), enabled: num('cEnabled')};
+      await request('/haoyida/order-cost/save', {method: 'POST', body: body});
+      msg('cMsg', '订单直接费用已保存', 'ok'); await loadCosts();
+    } catch (e) { msg('cMsg', '保存失败：' + e.message, 'err'); }
+  };
+  document.getElementById('cProfit').onclick = async function () {
+    try {
+      var res = await request('/haoyida/order-profit/sales-out?number=' + encodeURIComponent(text('cOrder')));
+      var d = res.data || {};
+      var line = '净收入 ' + d.netSalesAmount + '；商品成本 ' + d.productCost + '；商品毛利 ' +
+        d.productGrossProfit + '；毛利率 ' + d.grossMarginPercent + '%；直接费合计 ' + d.totalDirectFees +
+        '；订单贡献利润 ' + d.contributionProfit + '；企业最终净利润=false';
+      if (d.warnings && d.warnings.length) line += '；告警：' + d.warnings.join('；');
+      document.getElementById('cProfitBox').textContent = line;
+      msg('cMsg', '利润测算完成（订单贡献利润，不是企业最终净利润）', 'ok');
+    } catch (e) { msg('cMsg', '测算失败：' + e.message, 'err'); }
   };
   window.addEventListener('DOMContentLoaded', refresh);
 })();
