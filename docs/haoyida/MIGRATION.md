@@ -261,6 +261,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   订单直接费用3/3、期间费用3/3、jsh_log133/133，Maven 9项通过。
 - 公司主档final11恢复：`RESTORE_OK tables=37`，`jsh_haoyida_company1/1`、
   头/明细24/24、订单费用3/3、期间费用3/3、jsh_log160/160；`20261226-company-final`。
+- 2026-12-26补充确认：多公司共享库存采用**集团统一成本池（管理口径）**：
+  同仓同商品共享移动平均成本，采购成本入池、销售按共享池成本计所属公司销售成本；
+  库存资产只做集团层面管理口径，不宣称正式公司资产负债核算。单据归属/共享成本计算尚未实施。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
