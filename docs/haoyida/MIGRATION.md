@@ -283,6 +283,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   查原生`move_avg_price_flag=0`当前用最近采购价；`updateUnitPriceByMId`按material_id
   全仓更新、`getCurrentUnitPriceByMId` limit1，天然跨仓共享。要落地需切换flag并重算/
   复核current_unit_price；**尚未切换、未重算**。详见[共享成本池核查-20261226.md](共享成本池核查-20261226.md)。
+- 共享成本受控重算：新增管理员`/haoyida/cost-pool/status|recalculate`。9个商品重算成功，
+  但有库存的568/570/588无期初成本/历史→算出0；恢复重算前current_unit_price、flag仍0，
+  **未切换**。缺期初成本是新的数据阻断；重启health曾用171.8s未定位。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
