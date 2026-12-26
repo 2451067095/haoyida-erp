@@ -250,12 +250,17 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   贡献1119；切仅已审核→514/36/478/478。Playwright无console error，无写操作。
 - 多公司需求更新（2026-12-26）：用户确认“共享库存池”，即各公司共享仓库库存、
   数量不按公司拆分、单据按公司核算收入/应收/利润；方向为同tenant加company_id。
-  成本/库存资产归属未确认。仅写[多公司共享库存池-方案-v0.2.md](多公司共享库存池-方案-v0.2.md)，未改数据模型。
+  成本/库存资产归属未确认。先落公司主档：迁移006建`jsh_haoyida_company`并种入DEFAULT，
+  `company/list|save`实测可用（新建TEST-B/重复code400/切换默认/清理，最终1条）；
+  **未改共享库存和业务单据**。详见[多公司共享库存池-方案-v0.2.md](多公司共享库存池-方案-v0.2.md)、
+  [公司主档-v0.1.md](公司主档-v0.1.md)。
 - 密码升级已接入普通登录：迁移005扩password列至255；jsh首次MD5登录升级为PBKDF2（87字符），
   二次PBKDF2登录通过、错密码拒绝；test123改密旧密码失败/新密码成功且已恢复原hash/status。
   微信绑定保留MD5、仍无HTTPS/限速；详见[密码存储升级-方案-v0.1.md](密码存储升级-方案-v0.1.md)。
 - final10恢复：`RESTORE_OK tables=36`；密码升级后材料9/9、扩展14/14、头/明细24/24、
   订单直接费用3/3、期间费用3/3、jsh_log133/133，Maven 9项通过。
+- 公司主档final11恢复：`RESTORE_OK tables=37`，`jsh_haoyida_company1/1`、
+  头/明细24/24、订单费用3/3、期间费用3/3、jsh_log160/160；`20261226-company-final`。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。

@@ -59,6 +59,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [需求差距审计 v0.1](docs/haoyida/需求差距审计-v0.1.md)：原生候选 vs 缺口
 - [多公司独立核算评估 v0.1（未实现，需业务确认）](docs/haoyida/多公司独立核算-评估-v0.1.md)
 - [多公司共享库存池方案 v0.2（已确认方向；成本归属待定，未实现）](docs/haoyida/多公司共享库存池-方案-v0.2.md)
+- [多公司一期：公司主档 v0.1（仅主档表/API，未接业务单据）](docs/haoyida/公司主档-v0.1.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [客户价/信用账期保存的原生操作日志](docs/haoyida/客户配置操作日志-20261225.md)

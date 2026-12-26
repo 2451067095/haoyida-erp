@@ -1,0 +1,114 @@
+package com.jsh.erp.service;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.annotation.Resource;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Multi-company foundation, phase one: company master only.
+ * No document is assigned to a company and the shared warehouse/stock pool is
+ * deliberately untouched (tenant_id + depot_id + material_id stays shared).
+ */
+@Service
+public class HaoyidaCompanyService {
+
+    @Resource
+    private JdbcTemplate jdbcTemplate;
+
+    public List<Map<String, Object>> list(Long tenantId) {
+        return jdbcTemplate.queryForList(
+                "SELECT id, tenant_id AS tenantId, company_code AS companyCode, company_name AS companyName, " +
+                        "contact, phone, address, logo_path AS logoPath, is_default AS isDefault, enabled, " +
+                        "created_by AS createdBy, created_at AS createdAt, updated_at AS updatedAt " +
+                        "FROM jsh_haoyida_company WHERE tenant_id=? ORDER BY is_default DESC, id",
+                tenantId);
+    }
+
+    @Transactional
+    public Map<String, Object> save(Long tenantId, Long userId, Long id, String companyCode,
+                                    String companyName, String contact, String phone, String address,
+                                    String logoPath, Integer enabled, Integer isDefault) {
+        companyCode = companyCode == null ? "" : companyCode.trim();
+        companyName = companyName == null ? "" : companyName.trim();
+        if (companyCode.isEmpty() || companyCode.length() > 32) {
+            throw new IllegalArgumentException("companyCode 不能为空且不超过32个字符");
+        }
+        if (companyName.isEmpty() || companyName.length() > 100) {
+            throw new IllegalArgumentException("companyName 不能为空且不超过100个字符");
+        }
+        if (exceeds(contact, 100) || exceeds(phone, 50) || exceeds(address, 200) || exceeds(logoPath, 255)) {
+            throw new IllegalArgumentException("公司联系信息或Logo路径过长");
+        }
+        enabled = enabled == null ? 1 : enabled;
+        isDefault = isDefault == null ? 0 : isDefault;
+        if ((enabled != 0 && enabled != 1) || (isDefault != 0 && isDefault != 1)) {
+            throw new IllegalArgumentException("enabled/isDefault 只能是0或1");
+        }
+        if (isDefault == 1 && enabled == 0) {
+            throw new IllegalArgumentException("默认公司必须启用");
+        }
+        Map<String, Object> existing = null;
+        if (id != null) {
+            List<Map<String, Object>> found = jdbcTemplate.queryForList(
+                    "SELECT id, company_code, is_default, enabled FROM jsh_haoyida_company WHERE tenant_id=? AND id=?",
+                    tenantId, id);
+            if (found.isEmpty()) {
+                throw new IllegalArgumentException("公司不存在或不属于当前租户");
+            }
+            existing = found.get(0);
+            if (((Number) existing.get("is_default")).intValue() == 1 && isDefault == 0) {
+                throw new IllegalArgumentException("请通过将另一家公司设为默认来切换默认公司");
+            }
+        }
+        String duplicateSql = "SELECT COUNT(*) FROM jsh_haoyida_company WHERE tenant_id=? AND company_code=?"
+                + (id == null ? "" : " AND id<>?");
+        Number duplicateCount = id == null
+                ? jdbcTemplate.queryForObject(duplicateSql, Number.class, tenantId, companyCode)
+                : jdbcTemplate.queryForObject(duplicateSql, Number.class, tenantId, companyCode, id);
+        if (duplicateCount.intValue() > 0) {
+            throw new IllegalArgumentException("公司编码已存在");
+        }
+        try {
+            if (isDefault == 1) {
+                jdbcTemplate.update("UPDATE jsh_haoyida_company SET is_default=0 WHERE tenant_id=? AND is_default=1", tenantId);
+            }
+            if (id == null) {
+                Number total = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM jsh_haoyida_company WHERE tenant_id=?", Number.class, tenantId);
+                if (total.intValue() == 0) {
+                    isDefault = 1;
+                }
+                jdbcTemplate.update(
+                        "INSERT INTO jsh_haoyida_company " +
+                                "(tenant_id, company_code, company_name, contact, phone, address, logo_path, is_default, enabled, created_by) " +
+                                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        tenantId, companyCode, companyName, contact, phone, address, logoPath, isDefault, enabled, userId);
+                id = jdbcTemplate.queryForObject(
+                        "SELECT id FROM jsh_haoyida_company WHERE tenant_id=? AND company_code=?",
+                        Long.class, tenantId, companyCode);
+            } else {
+                jdbcTemplate.update(
+                        "UPDATE jsh_haoyida_company SET company_code=?, company_name=?, contact=?, phone=?, " +
+                                "address=?, logo_path=?, is_default=?, enabled=? WHERE tenant_id=? AND id=?",
+                        companyCode, companyName, contact, phone, address, logoPath, isDefault, enabled, tenantId, id);
+            }
+        } catch (DuplicateKeyException e) {
+            throw new IllegalArgumentException("公司编码已存在");
+        }
+        return jdbcTemplate.queryForMap(
+                "SELECT id, tenant_id AS tenantId, company_code AS companyCode, company_name AS companyName, " +
+                        "contact, phone, address, logo_path AS logoPath, is_default AS isDefault, enabled, " +
+                        "created_by AS createdBy, created_at AS createdAt, updated_at AS updatedAt " +
+                        "FROM jsh_haoyida_company WHERE tenant_id=? AND id=?",
+                tenantId, id);
+    }
+
+    private boolean exceeds(String value, int max) {
+        return value != null && value.length() > max;
+    }
+}
