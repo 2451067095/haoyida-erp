@@ -4,8 +4,8 @@
 的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
 **Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
 公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
-开发预发布：[v0.1-dev-preview.7](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.7)（不是生产版）。
-上一版：[v0.1-dev-preview.6](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.6)。
+开发预发布：[v0.1-dev-preview.8](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.8)（不是生产版）。
+上一版：[v0.1-dev-preview.7](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.7)。
 先读：[当前状态总览](docs/haoyida/当前状态总览-20261225.md)（范围、证据、测试数据与上线阻断）。
 上线评审：[GO/NO-GO评审](docs/haoyida/上线评审-go-no-go-20261225.md) —— **当前 NO-GO，不是生产版**。
 
@@ -70,6 +70,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [信用账期公司维度 v0.1（company_id 授信/欠款/占用按公司；实测限额与50991）](docs/haoyida/信用账期公司维度-v0.1.md)
 - [公司经营结果 v0.1（公司贡献利润-公司期间费用=管理结果，非最终净利润）](docs/haoyida/公司经营结果-v0.1.md)
 - [v0.1-dev-preview.7 发布说明（多公司基础/共享移动平均/界面整合，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.7.md)
+- [v0.1-dev-preview.8 发布说明（多公司公司维度/当前公司/价格信用费用，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.8.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [客户价/信用账期保存的原生操作日志](docs/haoyida/客户配置操作日志-20261225.md)
