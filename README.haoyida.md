@@ -4,8 +4,8 @@
 的 `master` 提交 `53301dbbee29674f99e543041530d06dd9241f2a`，原项目按
 **Apache License 2.0** 开源。原版 README 与许可证保留；这是耗易达需求的二次开发分支。
 公开仓库：<https://github.com/2451067095/haoyida-erp>（默认分支 `feature/haoyida-migration`）。
-开发预发布：[v0.1-dev-preview.6](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.6)（不是生产版）。
-上一版：[v0.1-dev-preview.5](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.5)。
+开发预发布：[v0.1-dev-preview.7](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.7)（不是生产版）。
+上一版：[v0.1-dev-preview.6](https://github.com/2451067095/haoyida-erp/releases/tag/haoyida-v0.1-dev-preview.6)。
 先读：[当前状态总览](docs/haoyida/当前状态总览-20261225.md)（范围、证据、测试数据与上线阻断）。
 上线评审：[GO/NO-GO评审](docs/haoyida/上线评审-go-no-go-20261225.md) —— **当前 NO-GO，不是生产版**。
 
@@ -64,6 +64,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [公司收付款归属 v0.1（account_head.company_id回填/新增归属；部分实现）](docs/haoyida/公司收付款归属-v0.1.md)
 - [共享成本池核查 2026-12-26（确认按商品跨仓；原生flag=0尚未启用移动平均）](docs/haoyida/共享成本池核查-20261226.md)
 - [界面整合 2026-12-26（原生左侧菜单/iframe/刷新保持原生壳/视觉统一）](docs/haoyida/界面整合-20261226.md)
+- [v0.1-dev-preview.7 发布说明（多公司基础/共享移动平均/界面整合，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.7.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [客户价/信用账期保存的原生操作日志](docs/haoyida/客户配置操作日志-20261225.md)
