@@ -286,6 +286,14 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 共享成本受控重算：新增管理员`/haoyida/cost-pool/status|recalculate`。9个商品重算成功，
   但有库存的568/570/588无期初成本/历史→算出0；恢复重算前current_unit_price、flag仍0，
   **未切换**。缺期初成本是新的数据阻断；重启health曾用171.8s未定位。
+- **共享移动平均已启用（2026-12-26晚）**：用户确认568=11/570=8/588=11按采购价暂定期初；
+  迁移009补initial_cost_price和4条initial_stock，重算后568/570/588=11/8/11、619=12；
+  `systemConfig/update`（id11）切moveAvgPriceFlag=1并验证status=true；迁移010记录。
+  受控测试：临时把568采购价改99，创建草稿销售出库719(id303)库存成本仍=11；
+  删除后库存/outstanding复原，物理清理303，purchase_decimal恢复11。
+  备份`20261226-moveavg-final`：`RESTORE_OK tables=37`，initial_stock4/4、
+  head24/24、account_head3/3、company1/1、jsh_log178/178；冒烟通过。
+  历史成本未重算；仅测568出库，退货/负库存/多单位/含税成本未验。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
