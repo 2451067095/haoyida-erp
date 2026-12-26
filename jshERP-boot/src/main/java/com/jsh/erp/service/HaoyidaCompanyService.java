@@ -75,6 +75,16 @@ public class HaoyidaCompanyService {
         }
     }
 
+    public void assignAccountHeadCompany(Long tenantId, Long headId, HttpServletRequest request) {
+        Long companyId = resolveCompanyId(tenantId, request);
+        int updated = jdbcTemplate.update(
+                "UPDATE jsh_account_head SET company_id=? WHERE id=? AND tenant_id=?",
+                companyId, headId, tenantId);
+        if (updated == 0) {
+            throw new IllegalArgumentException("财务单据不存在或不属于当前租户，无法归属公司");
+        }
+    }
+
     @Transactional
     public Map<String, Object> save(Long tenantId, Long userId, Long id, String companyCode,
                                     String companyName, String contact, String phone, String address,

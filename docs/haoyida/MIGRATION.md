@@ -274,6 +274,11 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   头/明细24/24、订单直接费用3/3、期间费用3/3、jsh_log166/166。
 - `/order-profit/summary`扩展`groupBy=company`并委托by-company；管理页分组下拉新增公司。
   实测单DEFAULT公司一行7张/净1648/成本492/毛利1156/贡献1119；Playwright UI通过。
+- 收付款单据归属：迁移008给`jsh_account_head.company_id`回填3条到默认1；
+  `addAccountHeadAndDetail`按请求头`X-Haoyida-Company-Id`归属。临时公司7下创建
+  `SK00000000718`id131得到company7、delete返回200后物理清理回3条/1公司；
+  未实现公司收付款报表/account账户隔离。备份`20261226-acct-company-final`
+  恢复`tables=37`、account_head3/3、jsh_log171/171。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。

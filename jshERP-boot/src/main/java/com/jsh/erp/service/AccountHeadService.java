@@ -53,6 +53,8 @@ public class AccountHeadService {
     private AccountItemMapperEx accountItemMapperEx;
     @Resource
     private AccountMapper accountMapper;
+    @Resource
+    private HaoyidaCompanyService haoyidaCompanyService;
 
     public AccountHead getAccountHead(long id) throws Exception {
         AccountHead result=null;
@@ -333,6 +335,9 @@ public class AccountHeadService {
         if(list!=null) {
             Long headId = list.get(0).getId();
             String type = list.get(0).getType();
+            if(userInfo!=null && userInfo.getTenantId()!=null) {
+                haoyidaCompanyService.assignAccountHeadCompany(userInfo.getTenantId(), headId, request);
+            }
             /**处理单据子表信息*/
             accountItemService.saveDetials(rows, headId, type, request);
         }
