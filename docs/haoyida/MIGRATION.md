@@ -345,3 +345,7 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   同额订单50991拒绝，未建单。清理临时订单/term/公司14后仅DEFAULT、头24全1；
   备份`20261226-term-company-final` tables=37、term1/1、log211/211；Maven9+smoke通过。
   期初余额仍租户级仅默认公司计入；audit日志未记公司。详见[信用账期公司维度-v0.1.md](信用账期公司维度-v0.1.md)。
+- 公司经营结果 v0.1：`by-company`/`summary?groupBy=company`汇总增`operatingExpense`和
+  `managementResultAfterOperatingExpense`（贡献-公司期间费用），包含无销售的费用公司。
+  实测默认全部1119-1700=-581；onlyAudited478-1700=-1222；客户分组不变。
+  Playwright界面显示；截图16；Maven9+smoke通过。详见[公司经营结果-v0.1.md](公司经营结果-v0.1.md)。

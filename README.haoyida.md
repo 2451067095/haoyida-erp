@@ -68,6 +68,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [客户价公司维度 v0.1（customer_price.company_id；原生取价跟随当前公司）](docs/haoyida/客户价公司维度-v0.1.md)
 - [期间费用公司维度 v0.1（operating_expense.company_id；列表/汇总跟随当前公司）](docs/haoyida/期间费用公司维度-v0.1.md)
 - [信用账期公司维度 v0.1（company_id 授信/欠款/占用按公司；实测限额与50991）](docs/haoyida/信用账期公司维度-v0.1.md)
+- [公司经营结果 v0.1（公司贡献利润-公司期间费用=管理结果，非最终净利润）](docs/haoyida/公司经营结果-v0.1.md)
 - [v0.1-dev-preview.7 发布说明（多公司基础/共享移动平均/界面整合，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.7.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算

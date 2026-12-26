@@ -9,9 +9,12 @@ import java.math.RoundingMode;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Read-only order contribution-profit calculator, v0.1.
@@ -659,6 +662,60 @@ public class HaoyidaOrderProfitService {
             totalCount += ((Number) r.get("salesOutCount")).longValue();
             totalMissing += missing;
         }
+        // Company operating expenses are company-scoped (migration013). They are
+        // subtracted only in this company overview, not in per-order contribution.
+        Map<Long, BigDecimal> opexByCompany = new HashMap<>();
+        List<Map<String, Object>> opexRows = jdbcTemplate.queryForList(
+                "SELECT company_id AS companyId, COALESCE(SUM(amount),0) AS operatingExpense " +
+                        "FROM jsh_haoyida_operating_expense WHERE tenant_id=? AND enabled=1 " +
+                        "AND expense_date>=? AND expense_date<=? GROUP BY company_id",
+                tenantId, Date.valueOf(begin), Date.valueOf(end));
+        for (Map<String, Object> r : opexRows) {
+            if (r.get("companyId") != null) {
+                opexByCompany.put(((Number) r.get("companyId")).longValue(), decimal(r.get("operatingExpense")));
+            }
+        }
+        Set<Long> seenCompanies = new HashSet<>();
+        for (Map<String, Object> row : rows) {
+            Object cidObj = row.get("companyId");
+            if (cidObj instanceof Number) seenCompanies.add(((Number) cidObj).longValue());
+        }
+        List<Map<String, Object>> enabledCompanies = jdbcTemplate.queryForList(
+                "SELECT id AS companyId, company_name AS companyName " +
+                        "FROM jsh_haoyida_company WHERE tenant_id=? AND enabled=1 ORDER BY id", tenantId);
+        for (Map<String, Object> c : enabledCompanies) {
+            Long cid = ((Number) c.get("companyId")).longValue();
+            if (seenCompanies.add(cid)) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("companyId", cid);
+                row.put("companyName", c.get("companyName"));
+                row.put("salesOutCount", 0L);
+                row.put("netSalesAmount", BigDecimal.ZERO);
+                row.put("productCost", BigDecimal.ZERO);
+                row.put("productGrossProfit", BigDecimal.ZERO);
+                row.put("grossMarginPercent", null);
+                row.put("storedDirectFees", BigDecimal.ZERO);
+                row.put("contributionProfit", BigDecimal.ZERO);
+                row.put("taxAmount", BigDecimal.ZERO);
+                row.put("missingCostLines", 0L);
+                row.put("costDataMissing", false);
+                rows.add(row);
+            }
+        }
+        rows.sort((a, b) -> {
+            Long x = a.get("companyId") instanceof Number ? ((Number) a.get("companyId")).longValue() : Long.MAX_VALUE;
+            Long y = b.get("companyId") instanceof Number ? ((Number) b.get("companyId")).longValue() : Long.MAX_VALUE;
+            return x.compareTo(y);
+        });
+        BigDecimal totalOperatingExpense = BigDecimal.ZERO;
+        for (Map<String, Object> row : rows) {
+            Long cid = row.get("companyId") instanceof Number ? ((Number) row.get("companyId")).longValue() : null;
+            BigDecimal operatingExpense = cid == null ? BigDecimal.ZERO : opexByCompany.getOrDefault(cid, BigDecimal.ZERO);
+            BigDecimal contribution = (BigDecimal) row.get("contributionProfit");
+            row.put("operatingExpense", operatingExpense);
+            row.put("managementResultAfterOperatingExpense", contribution.subtract(operatingExpense));
+            totalOperatingExpense = totalOperatingExpense.add(operatingExpense);
+        }
         BigDecimal totalGross = totalNet.subtract(totalCost);
         Map<String, Object> totals = new LinkedHashMap<>();
         totals.put("salesOutCount", totalCount);
@@ -671,6 +728,9 @@ public class HaoyidaOrderProfitService {
         totals.put("contributionProfit", totalGross.subtract(totalFees));
         totals.put("taxAmount", totalTax);
         totals.put("missingCostLines", totalMissing);
+        totals.put("operatingExpense", totalOperatingExpense);
+        totals.put("managementResultAfterOperatingExpense",
+                totalGross.subtract(totalFees).subtract(totalOperatingExpense));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("beginDate", begin.toString());
         result.put("endDate", end.toString());
@@ -680,8 +740,9 @@ public class HaoyidaOrderProfitService {
         result.put("rows", rows);
         result.put("totals", totals);
         result.put("finalNetProfit", false);
-        result.put("profitScope", "按单据所属公司的订单贡献利润汇总（管理口径，非正式公司净利润）");
-        result.put("note", "公司归属取jsh_depot_head.company_id；库存及成本池仍为集团共享，不拆分库存资产；未验证正式税额/退货口径");
+        result.put("profitScope", "按单据所属公司的订单贡献利润，扣除公司期间费用后的管理结果（非正式公司净利润）");
+        result.put("operatingExpenseIncluded", true);
+        result.put("note", "公司归属取jsh_depot_head.company_id；期间费用为公司范围已启用记录；库存及成本池仍为集团共享，不拆分库存资产；未验证正式税额/退货口径");
         return result;
     }
 

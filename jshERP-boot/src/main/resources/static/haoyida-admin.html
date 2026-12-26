@@ -343,9 +343,14 @@
         esc(r.contributionProfit) + '</td></tr>';
     }).join('') : '<tr><td colspan="8">该范围暂无销售出库汇总</td></tr>';
     var t = data.totals || {};
-    document.getElementById('sSummary').textContent = '合计：净销售 ' + t.netSalesAmount + '；商品成本 ' +
+    var summaryText = '合计：净销售 ' + t.netSalesAmount + '；商品成本 ' +
       t.productCost + '；商品毛利 ' + t.productGrossProfit + '；直接费 ' + t.storedDirectFees +
-      '；贡献利润 ' + t.contributionProfit + '；企业最终净利润=false';
+      '；贡献利润 ' + t.contributionProfit;
+    if (data.groupBy === 'company') {
+      summaryText += '；期间费用 ' + t.operatingExpense + '；扣除期间费用后管理结果 ' +
+        t.managementResultAfterOperatingExpense;
+    }
+    document.getElementById('sSummary').textContent = summaryText + '；企业最终净利润=false';
   }
   function fillCompany(r) {
     document.getElementById('coId').value = r.id == null ? '' : r.id;
