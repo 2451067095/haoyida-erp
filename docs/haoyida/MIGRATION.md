@@ -330,3 +330,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   无请求头创建订单720(id304)公司=9；删除恢复1/清理公司9，头24全1、c59占用20/应收600复原。
   仅管理员可切换；会话级不持久。备份`20261226-active-company-final` tables=37、
   jsh_log189/189。详见[当前公司上下文-v0.1.md](当前公司上下文-v0.1.md)。
+- 客户专属价公司维度：迁移012给`customer_price`加company_id、回填2条为默认1、
+  唯一键含company。列表/保存/effective按当前公司；原生getMaterialByBarCode取价跟随。
+  实测临时公司12下保存99→effective/原生billPrice均99，切回1恢复13.5、价2条；
+  测试中发现联表未加别名导致list500，修复后复测通过。
+  备份`20261226-price-company-final` tables=37、价2/2、公司1/1、jsh_log198/198；
+  Maven9+smoke通过。详见[客户价公司维度-v0.1.md](客户价公司维度-v0.1.md)。

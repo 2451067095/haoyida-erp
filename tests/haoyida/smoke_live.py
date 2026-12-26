@@ -73,7 +73,7 @@ def main():
     # The admin HTML is intentionally public (static UI only), but data APIs must reject
     # requests without the user session token.
     admin_html = urllib.request.urlopen(API + "/haoyida-admin.html", timeout=30).read().decode("utf-8")
-    assert "耗易达扩展管理" in admin_html, "admin page missing"
+    assert "耗易达工作台" in admin_html and "quick-nav" in admin_html, "admin page missing"
     protected_gets = [
         "/haoyida/customer-price/list",
         "/haoyida/customer-term/list",

@@ -63,6 +63,8 @@ public class MaterialController extends BaseController {
 
     @Resource
     private HaoyidaCustomerPriceService haoyidaCustomerPriceService;
+    @Resource
+    private HaoyidaCompanyService haoyidaCompanyService;
 
     @Value(value="${file.uploadType}")
     private Long fileUploadType;
@@ -626,8 +628,10 @@ public class MaterialController extends BaseController {
                                 if(currentUser != null && currentUser.getTenantId() != null) {
                                     String priceUom = StringUtil.isNotEmpty(mvo.getCommodityUnit())
                                             ? mvo.getCommodityUnit() : mvo.getUnit();
+                                    Long companyId = haoyidaCompanyService.resolveCompanyId(
+                                            currentUser.getTenantId(), request);
                                     customerPrice = haoyidaCustomerPriceService.findEffectivePrice(
-                                            currentUser.getTenantId(), organId, mvo.getId(), priceUom);
+                                            currentUser.getTenantId(), companyId, organId, mvo.getId(), priceUom);
                                 }
                             } catch (Exception priceException) {
                                 logger.warn("HaoyiDa customer price lookup failed; falling back to native price", priceException);

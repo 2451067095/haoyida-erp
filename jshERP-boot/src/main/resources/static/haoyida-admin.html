@@ -77,8 +77,9 @@
   </nav>
   <div class="grid">
     <section id="sec-price" class="wide" data-tab="price">
-      <h2>客户专属价格</h2>
-      <p class="muted">有效日期内，销售类取价优先于原生“最近成交价/批发价”；同一(客户,商品,单位)重复保存即更新（对应后端 v0.1）。</p>
+      <h2>客户专属价格（当前业务公司）</h2>
+      <p class="muted">只维护当前业务公司的客户价；有效日期内，销售类取价优先于原生“最近成交价/批发价”；
+        同一(公司,客户,商品,单位)重复保存即更新。切换顶部公司后本列表按新公司刷新。</p>
       <div>
         <label>客户 ID<input id="pCustomer" type="number" min="1" value="58"></label>
         <label>商品 ID<input id="pMaterial" type="number" min="1" value="619"></label>
@@ -554,6 +555,7 @@
       document.getElementById('activeCompanyMsg').textContent =
         '当前业务公司：' + (selected.companyName || companyId) + '（只影响后续新单据归属，历史单据不迁移）';
       await loadCompanies();
+      try { await loadPrices(); } catch (e) {}
     } catch (e) {
       document.getElementById('activeCompanyMsg').textContent = '切换失败：' + e.message;
     }

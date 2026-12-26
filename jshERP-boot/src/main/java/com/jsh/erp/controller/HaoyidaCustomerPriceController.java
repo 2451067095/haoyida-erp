@@ -2,6 +2,7 @@ package com.jsh.erp.controller;
 
 import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.datasource.entities.User;
+import com.jsh.erp.service.HaoyidaCompanyService;
 import com.jsh.erp.service.HaoyidaCustomerPriceService;
 import com.jsh.erp.service.LogService;
 import com.jsh.erp.service.UserService;
@@ -33,6 +34,8 @@ public class HaoyidaCustomerPriceController {
 
     @Resource
     private HaoyidaCustomerPriceService customerPriceService;
+    @Resource
+    private HaoyidaCompanyService companyService;
 
     @Resource
     private UserService userService;
@@ -42,16 +45,23 @@ public class HaoyidaCustomerPriceController {
 
     @GetMapping("/effective")
     public Map<String, Object> effective(@RequestParam Long customerId, @RequestParam Long materialId,
-                                         @RequestParam String uom) throws Exception {
+                                         @RequestParam String uom, HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
-        return result(200, "OK", customerPriceService.getEffectiveInfo(user.getTenantId(), customerId, materialId, uom));
+        Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+        return result(200, "OK", customerPriceService.getEffectiveInfo(
+                user.getTenantId(), companyId, customerId, materialId, uom));
     }
 
     @GetMapping("/list")
     public Map<String, Object> list(@RequestParam(required = false) Long customerId,
-                                    @RequestParam(required = false) Long materialId) throws Exception {
+                                    @RequestParam(required = false) Long materialId,
+                                    @RequestParam(required = false) Long companyId,
+                                    HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
-        return result(200, "OK", customerPriceService.list(user.getTenantId(), customerId, materialId));
+        Long resolvedCompanyId = companyId != null ? companyId
+                : companyService.resolveCompanyId(user.getTenantId(), request);
+        return result(200, "OK", customerPriceService.list(
+                user.getTenantId(), resolvedCompanyId, customerId, materialId));
     }
 
     @PostMapping("/save")
@@ -87,16 +97,20 @@ public class HaoyidaCustomerPriceController {
             if (enabled != 0 && enabled != 1) {
                 return result(400, "enabled 只能是 0 或 1", null);
             }
+            Long companyId = body.getLong("companyId");
+            if (companyId == null) {
+                companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+            }
 
-            customerPriceService.save(user.getTenantId(), customerId, materialId, uom, price,
+            customerPriceService.save(user.getTenantId(), companyId, customerId, materialId, uom, price,
                     validFrom, validTo, enabled, user.getId());
             logService.insertLogWithUserId(user.getId(), user.getTenantId(), "客户专属价",
-                    "保存客户专属价：客户=" + customerId + "，商品=" + materialId + "，单位=" + uom
+                    "保存客户专属价：公司=" + companyId + "，客户=" + customerId + "，商品=" + materialId + "，单位=" + uom
                             + "，价格=" + price.stripTrailingZeros().toPlainString()
                             + "，有效期=" + validFrom + "~" + (validTo == null ? "不限" : validTo)
                             + "，启用=" + enabled, request);
             return result(200, "OK", customerPriceService.getEffectiveInfo(
-                    user.getTenantId(), customerId, materialId, uom));
+                    user.getTenantId(), companyId, customerId, materialId, uom));
         } catch (DateTimeParseException | IllegalArgumentException e) {
             return result(400, e.getMessage(), null);
         }
