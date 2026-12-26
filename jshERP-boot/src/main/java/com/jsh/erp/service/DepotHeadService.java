@@ -1256,6 +1256,10 @@ public class DepotHeadService {
         depotHead.setLastDeposit(BigDecimal.ZERO);
         depotHead.setPurchaseStatus(BusinessConstants.BILLS_STATUS_UN_AUDIT);
         depotHead.setPayType(depotHead.getPayType()==null?"现付":depotHead.getPayType());
+        if (userInfo != null && userInfo.getTenantId() != null) {
+            Long docCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
+            haoyidaCompanyService.requireLinkSameCompany(userInfo.getTenantId(), docCompanyId, depotHead.getLinkNumber());
+        }
         // HaoyiDa v0.1: enforce credit limit on newly created sales-out documents only.
         // Orders, edits and other bill types are not checked yet.
         if (BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
@@ -1377,6 +1381,15 @@ public class DepotHeadService {
         }
         //获取之前的关联单据信息
         DepotHead preDepotHead = getDepotHead(depotHead.getId());
+        Long existingDocCompanyId = null;
+        if (preDepotHead != null && userInfo != null && userInfo.getTenantId() != null) {
+            existingDocCompanyId = haoyidaCompanyService.documentCompanyId(
+                    userInfo.getTenantId(), preDepotHead.getId());
+            if (existingDocCompanyId != null) {
+                haoyidaCompanyService.requireLinkSameCompany(
+                        userInfo.getTenantId(), existingDocCompanyId, depotHead.getLinkNumber());
+            }
+        }
         // Changing/removing the link on a draft sale-out leaves the original linked
         // sales order marked complete (observed on 2026-12-25), so block that edit.
         if (preDepotHead != null
@@ -1400,7 +1413,8 @@ public class DepotHeadService {
             }
             BigDecimal increase = getDebtByBill(depotHead).subtract(oldDebt);
             if (increase.compareTo(BigDecimal.ZERO) > 0) {
-                Long creditCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
+                Long creditCompanyId = existingDocCompanyId != null ? existingDocCompanyId
+                        : haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
                 haoyidaCustomerTermService.checkCreditForSale(
                         userInfo.getTenantId(), creditCompanyId, depotHead.getOrganId(), increase,
                         depotHead.getLinkNumber(), userInfo.getId(), request);
@@ -1409,7 +1423,8 @@ public class DepotHeadService {
         if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())
                 && BusinessConstants.SUB_TYPE_SALES_ORDER.equals(depotHead.getSubType())
                 && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
-            Long creditCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
+            Long creditCompanyId = existingDocCompanyId != null ? existingDocCompanyId
+                    : haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
             haoyidaCustomerTermService.checkCreditForSalesOrder(
                     userInfo.getTenantId(), creditCompanyId, depotHead.getOrganId(), depotHead.getNumber(),
                     getDebtByBill(depotHead), userInfo.getId(), request);

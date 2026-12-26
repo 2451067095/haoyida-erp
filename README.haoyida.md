@@ -71,6 +71,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [公司经营结果 v0.1（公司贡献利润-公司期间费用=管理结果，非最终净利润）](docs/haoyida/公司经营结果-v0.1.md)
 - [公司覆盖权限 2026-12-26（仅租户管理员可显式指定/切换公司；普通用户403）](docs/haoyida/公司覆盖权限-20261226.md)
 - [成员公司授权 v0.1（user_company 表、available/members API、工作台成员授权；已授权公司才可切换）](docs/haoyida/成员公司授权-v0.1.md)
+- [跨公司关联校验 2026-12-26（linkNumber必须同公司；编辑旧单用原公司信用）](docs/haoyida/跨公司关联校验-20261226.md)
 - [v0.1-dev-preview.7 发布说明（多公司基础/共享移动平均/界面整合，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.7.md)
 - [v0.1-dev-preview.8 发布说明（多公司公司维度/当前公司/价格信用费用，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.8.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展

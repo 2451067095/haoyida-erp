@@ -173,6 +173,38 @@ public class HaoyidaCompanyService {
         return result;
     }
 
+    public Long documentCompanyId(Long tenantId, Long headId) {
+        if (tenantId == null || headId == null) return null;
+        List<Long> ids = jdbcTemplate.query(
+                "SELECT company_id FROM jsh_depot_head WHERE tenant_id=? AND id=?",
+                new Object[]{tenantId, headId}, (rs, rowNum) -> {
+                    long id = rs.getLong(1);
+                    return rs.wasNull() ? null : id;
+                });
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
+    /**
+     * Native linkNumber links an outbound/return to an order or another document.
+     * With company-scoped accounting such a link must stay inside the same company.
+     */
+    public void requireLinkSameCompany(Long tenantId, Long companyId, String linkNumber) {
+        if (tenantId == null || companyId == null || linkNumber == null || linkNumber.trim().isEmpty()) {
+            return;
+        }
+        List<Long> linkedCompanyIds = jdbcTemplate.query(
+                "SELECT company_id FROM jsh_depot_head WHERE tenant_id=? AND number=? " +
+                        "AND IFNULL(delete_flag,'0')<>'1' ORDER BY id LIMIT 1",
+                new Object[]{tenantId, linkNumber.trim()}, (rs, rowNum) -> {
+                    long id = rs.getLong(1);
+                    return rs.wasNull() ? null : id;
+                });
+        if (!linkedCompanyIds.isEmpty() && linkedCompanyIds.get(0) != null
+                && !companyId.equals(linkedCompanyIds.get(0))) {
+            throw new BusinessRunTimeException(400, "关联单据不属于当前公司，不能跨公司关联");
+        }
+    }
+
     public Map<String, Object> selectCompany(Long tenantId, HttpServletRequest request, Long companyId) {
         if (companyId == null) {
             throw new IllegalArgumentException("companyId 不能为空");
