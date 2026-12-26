@@ -356,4 +356,5 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 成员公司授权：迁移015新表`jsh_haoyida_user_company`；available/members/save API，
   管理员给test123授权临时公司15后，test123可用15/select15，16返回403，select16 403；
   清空授权并删15/16后仅DEFAULT、授权表0行。备份`membership-final` tables=38、
-  jsh_log223/223；UI成员授权标签通过；Maven9+smoke通过。详见[成员公司授权-v0.1.md](成员公司授权-v0.1.md)。
+  jsh_log223/223；UI成员授权标签及保存/清空链路Playwright通过（临时公司17已清）；
+  Maven9+smoke通过。详见[成员公司授权-v0.1.md](成员公司授权-v0.1.md)。
