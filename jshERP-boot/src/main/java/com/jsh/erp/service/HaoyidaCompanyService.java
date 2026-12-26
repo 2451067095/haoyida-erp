@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +28,51 @@ public class HaoyidaCompanyService {
                         "created_by AS createdBy, created_at AS createdAt, updated_at AS updatedAt " +
                         "FROM jsh_haoyida_company WHERE tenant_id=? ORDER BY is_default DESC, id",
                 tenantId);
+    }
+
+    public Long defaultCompanyId(Long tenantId) {
+        List<Long> ids = jdbcTemplate.query(
+                "SELECT id FROM jsh_haoyida_company WHERE tenant_id=? AND is_default=1 AND enabled=1 ORDER BY id LIMIT 1",
+                new Object[]{tenantId}, (rs, rowNum) -> rs.getLong(1));
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException("未找到启用的默认公司，请先在公司主档设置默认公司");
+        }
+        return ids.get(0);
+    }
+
+    /**
+     * Resolve the document company from a trusted optional request header;
+     * fall back to the tenant default. Only companies of the current tenant
+     * that are enabled are accepted.
+     */
+    public Long resolveCompanyId(Long tenantId, HttpServletRequest request) {
+        String header = request == null ? null : request.getHeader("X-Haoyida-Company-Id");
+        if (header == null || header.trim().isEmpty()) {
+            return defaultCompanyId(tenantId);
+        }
+        Long companyId;
+        try {
+            companyId = Long.valueOf(header.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("X-Haoyida-Company-Id 格式错误");
+        }
+        Number count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM jsh_haoyida_company WHERE tenant_id=? AND id=? AND enabled=1",
+                Number.class, tenantId, companyId);
+        if (count == null || count.intValue() == 0) {
+            throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
+        }
+        return companyId;
+    }
+
+    public void assignDocumentCompany(Long tenantId, Long headId, HttpServletRequest request) {
+        Long companyId = resolveCompanyId(tenantId, request);
+        int updated = jdbcTemplate.update(
+                "UPDATE jsh_depot_head SET company_id=? WHERE id=? AND tenant_id=?",
+                companyId, headId, tenantId);
+        if (updated == 0) {
+            throw new IllegalArgumentException("单据不存在或不属于当前租户，无法归属公司");
+        }
     }
 
     @Transactional

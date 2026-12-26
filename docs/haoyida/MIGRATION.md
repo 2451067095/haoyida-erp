@@ -264,6 +264,14 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 2026-12-26补充确认：多公司共享库存采用**集团统一成本池（管理口径）**：
   同仓同商品共享移动平均成本，采购成本入池、销售按共享池成本计所属公司销售成本；
   库存资产只做集团层面管理口径，不宣称正式公司资产负债核算。单据归属/共享成本计算尚未实施。
+- 多公司二期部分实现：迁移007给`jsh_depot_head.company_id`回填全部24行到默认1；
+  `addDepotHeadAndDetail`/`batchAddDepotHeadAndDetail`按请求头`X-Haoyida-Company-Id`
+  或默认公司归属；实测临时订单302(company3)创建归属成功后清理。
+  新增`order-profit/by-company`管理员只读汇总；临时公司5下doc284得出公司1贡献1036/
+  公司5贡献83、合计1119；已恢复doc284=1、唯一公司DEFAULT。共享库存未拆、收付款/
+  客户价/账期/成本池代码未改，仅部分实现。详见[公司单据归属-v0.1.md](公司单据归属-v0.1.md)。
+- 单据归属后备份`20261226-doc-company-final`恢复`tables=37`、公司1/1、
+  头/明细24/24、订单直接费用3/3、期间费用3/3、jsh_log166/166。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。

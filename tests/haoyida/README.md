@@ -18,6 +18,7 @@
   数量不超过全量（含草稿）口径。
 - 登录后读取按商品毛利汇总并断言 `code=200`、rows为列表、`finalNetProfit=false`。
 - 登录后读取按仓库毛利汇总并断言 `code=200`、rows为列表、`finalNetProfit=false`。
+- 登录后读取按公司管理口径汇总并断言 `code=200`、rows为列表、`finalNetProfit=false`。
 - 登录后读取企业经营费用汇总并断言 `code=200`、有totalAmount、`finalNetProfit=false`。
 - 登录后读取无价送货单数据，断言 `containsPrice=false`、3联、明细非空且响应不含
   价格/金额/折扣/欠款/税额字段；未登录访问该数据接口被拒绝。

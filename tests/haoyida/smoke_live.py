@@ -83,6 +83,7 @@ def main():
         "/haoyida/order-profit/by-customer",
         "/haoyida/order-profit/by-product",
         "/haoyida/order-profit/by-warehouse",
+        "/haoyida/order-profit/by-company",
         "/haoyida/order-cost/list?salesOutNumber=XSCK00000000687",
         "/haoyida/operating-expense/list",
         "/haoyida/operating-expense/summary",
@@ -148,6 +149,9 @@ def main():
     by_warehouse = call("/haoyida/order-profit/by-warehouse", token=token)
     assert by_warehouse["code"] == 200 and isinstance(by_warehouse["data"]["rows"], list), by_warehouse
     assert by_warehouse["data"]["finalNetProfit"] is False, by_warehouse
+    by_company = call("/haoyida/order-profit/by-company", token=token)
+    assert by_company["code"] == 200 and isinstance(by_company["data"]["rows"], list), by_company
+    assert by_company["data"]["finalNetProfit"] is False, by_company
     opex = call("/haoyida/operating-expense/summary?beginDate=2026-12-01&endDate=2026-12-31", token=token)
     assert opex["code"] == 200 and "totalAmount" in opex["data"], opex
     assert opex["data"]["finalNetProfit"] is False, opex

@@ -84,6 +84,8 @@ public class DepotHeadService {
     @Resource
     @Lazy
     private HaoyidaCustomerTermService haoyidaCustomerTermService;
+    @Resource
+    private HaoyidaCompanyService haoyidaCompanyService;
 
     @Value(value="${file.exportTmp}")
     private String fileExportTmp;
@@ -1325,6 +1327,9 @@ public class DepotHeadService {
         List<DepotHead> list = depotHeadMapper.selectByExample(dhExample);
         if(list!=null) {
             Long headId = list.get(0).getId();
+            if(userInfo!=null && userInfo.getTenantId()!=null) {
+                haoyidaCompanyService.assignDocumentCompany(userInfo.getTenantId(), headId, request);
+            }
             /*入库和出库处理单据子表信息*/
             depotItemService.saveDetials(rows,headId, "add", null, request);
             /*更新最终欠款*/
@@ -2040,6 +2045,9 @@ public class DepotHeadService {
             List<DepotHead> list = depotHeadMapper.selectByExample(dhExample);
             if(list!=null) {
                 Long headId = list.get(0).getId();
+                if(userInfo!=null && userInfo.getTenantId()!=null) {
+                    haoyidaCompanyService.assignDocumentCompany(userInfo.getTenantId(), headId, request);
+                }
                 /**入库和出库处理单据子表信息*/
                 depotItemService.saveDetials(rows, headId, "add", null, request);
             }

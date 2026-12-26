@@ -137,6 +137,23 @@ public class HaoyidaOrderProfitController {
         }
     }
 
+    @GetMapping("/by-company")
+    public Map<String, Object> byCompany(@RequestParam(required = false) String beginDate,
+                                         @RequestParam(required = false) String endDate,
+                                         @RequestParam(required = false, defaultValue = "false") boolean onlyAudited) throws Exception {
+        User user = requireTenantUser();
+        if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看订单成本与利润", null);
+        try {
+            LocalDate begin = beginDate == null || beginDate.trim().isEmpty() ? null : LocalDate.parse(beginDate.trim());
+            LocalDate end = endDate == null || endDate.trim().isEmpty() ? null : LocalDate.parse(endDate.trim());
+            return result(200, "OK", orderProfitService.summaryByCompany(user.getTenantId(), begin, end, onlyAudited));
+        } catch (DateTimeParseException e) {
+            return result(400, "日期必须为YYYY-MM-DD", null);
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
     private User requireTenantUser() throws Exception {
         User user = userService.getCurrentUser();
         if (user == null || user.getTenantId() == null) {
