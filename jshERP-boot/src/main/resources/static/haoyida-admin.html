@@ -72,6 +72,7 @@
     <a href="#sec-opex" data-tab="opex">期间费用</a>
     <a href="#sec-summary" data-tab="summary">贡献利润汇总</a>
     <a href="#sec-company" data-tab="company">公司主档</a>
+    <a href="#sec-members" data-tab="members">成员授权</a>
     <a href="#sec-costpool" data-tab="costpool">共享成本池</a>
     <a href="#sec-credit" data-tab="credit">信用与到期</a>
   </nav>
@@ -198,6 +199,25 @@
         <tbody id="coRows"></tbody>
       </table>
     </section>
+    <section id="sec-members" class="wide" data-tab="members">
+      <h2>成员公司授权</h2>
+      <p class="muted">租户管理员默认可访问全部公司；普通用户始终可访问默认公司，
+        经此处额外授权后才能切换/指定其它公司。尚未授权时普通用户只能用默认公司。</p>
+      <div>
+        <label>成员<select id="memUser"></select></label>
+        <label>额外授权公司<select id="memCompanies" multiple size="4"></select></label>
+      </div>
+      <div class="tab-actions">
+        <button id="memLoad" class="secondary">加载成员授权</button>
+        <button id="memSave">保存成员授权</button>
+      </div>
+      <div id="memMsg" class="msg"></div>
+      <div id="memNote" class="muted"></div>
+      <table>
+        <thead><tr><th>用户ID</th><th>登录名</th><th>姓名</th><th>状态</th><th>额外授权公司</th></tr></thead>
+        <tbody id="memRows"></tbody>
+      </table>
+    </section>
     <section id="sec-costpool" class="wide" data-tab="costpool">
       <h2>共享成本池（按商品跨仓）</h2>
       <p class="muted">多公司共享仓库库存，同一商品在所有仓库共用一个移动平均成本；
@@ -250,6 +270,7 @@
   'use strict';
   var API = '/jshERP-boot';
   var companies = [];
+  var members = [];
   if (window.self !== window.top) document.body.classList.add('embedded');
   function token() {
     try {
@@ -364,9 +385,11 @@
     document.getElementById('coDefault').value = String(r.isDefault == null ? 0 : r.isDefault);
   }
   async function loadCompanies() {
-    var pair = await Promise.all([request('/haoyida/company/list'), request('/haoyida/company/active')]);
+    var pair = await Promise.all([request('/haoyida/company/list'), request('/haoyida/company/active'),
+      request('/haoyida/company/available')]);
     companies = pair[0].data || [];
     var active = pair[1].data || {};
+    var available = pair[2].data || companies;
     if (!Array.isArray(companies)) companies = companies ? [companies] : [];
     document.getElementById('coRows').innerHTML = companies.length ? companies.map(function (r) {
       return '<tr><td>' + esc(r.id) + '</td><td>' + esc(r.companyCode) + '</td><td>' + esc(r.companyName) +
@@ -376,7 +399,7 @@
     }).join('') : '<tr><td colspan="8">当前租户暂无公司主档</td></tr>';
     var def = companies.filter(function (c) { return Number(c.isDefault) === 1; })[0];
     var activeSel = document.getElementById('activeCompany');
-    activeSel.innerHTML = companies.map(function (c) {
+    activeSel.innerHTML = available.map(function (c) {
       return '<option value="' + esc(c.id) + '">' + esc(c.companyName) +
         (Number(c.isDefault) === 1 ? '（默认）' : '') + '</option>';
     }).join('');
@@ -401,6 +424,40 @@
       '；当前成本为空的商品：' + (missing.length ? missing.join(', ') : '无') +
       '；历史出库成本不自动重算。';
   }
+  function fillMemberCompanies(member) {
+    var selected = member && member.companyIds ? member.companyIds.map(String) : [];
+    var list = companies.filter(function (c) { return Number(c.enabled) === 1; });
+    document.getElementById('memCompanies').innerHTML = list.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (selected.indexOf(String(c.id)) >= 0 ? ' selected' : '') +
+        '>' + esc(c.companyName) + (Number(c.isDefault) === 1 ? '（默认）' : '') + '</option>';
+    }).join('');
+  }
+  async function loadMembers() {
+    var pair = await Promise.all([request('/haoyida/company/members'), request('/haoyida/company/list')]);
+    members = pair[0].data || [];
+    companies = pair[1].data || companies;
+    var old = text('memUser');
+    document.getElementById('memUser').innerHTML = members.length ? members.map(function (m) {
+      return '<option value="' + esc(m.userId) + '">' + esc(m.username) + ' / ' + esc(m.loginName) +
+        (Number(m.status) === 0 ? '' : '（停用）') + '</option>';
+    }).join('') : '<option value="">暂无普通成员</option>';
+    if (old && members.some(function (m) { return String(m.userId) === old; })) {
+      document.getElementById('memUser').value = old;
+    }
+    var current = members.filter(function (m) { return String(m.userId) === text('memUser'); })[0];
+    fillMemberCompanies(current);
+    document.getElementById('memRows').innerHTML = members.length ? members.map(function (m) {
+      var ids = m.companyIds || [];
+      var names = ids.map(function (id) {
+        var c = companies.filter(function (x) { return String(x.id) === String(id); })[0];
+        return c ? c.companyName : ('id=' + id);
+      });
+      return '<tr><td>' + esc(m.userId) + '</td><td>' + esc(m.loginName) + '</td><td>' + esc(m.username) +
+        '</td><td>' + (Number(m.status) === 0 ? '启用' : '停用') + '</td><td>' +
+        esc(names.length ? names.join('、') : '（仅默认公司）') + '</td></tr>';
+    }).join('') : '<tr><td colspan="5">暂无普通成员</td></tr>';
+    document.getElementById('memNote').textContent = '普通用户始终可访问默认公司；此处为额外授权。管理员默认拥有全部公司。';
+  }
   function showTab(tab) {
     var found = false;
     document.querySelectorAll('.grid > section[data-tab]').forEach(function (sec) {
@@ -423,7 +480,7 @@
   async function refresh() {
     if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
     document.getElementById('loginNotice').hidden = true;
-    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary(), loadCompanies(), loadCostPool()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary(), loadCompanies(), loadCostPool(), loadMembers()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
     catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
   }
   document.getElementById('pSave').onclick = async function () {
@@ -536,6 +593,7 @@
       var saved = (await request('/haoyida/company/save', {method: 'POST', body: body})).data;
       msg('coMsg', '公司主档已保存', 'ok');
       await loadCompanies();
+      try { await loadMembers(); } catch (e) {}
       if (saved) fillCompany(saved);
     } catch (e) { msg('coMsg', '保存失败：' + e.message, 'err'); }
   };
@@ -551,6 +609,26 @@
       msg('cpMsg', '重算完成：成功 ' + d.succeeded + '/' + d.materialCount +
         (d.errors && d.errors.length ? '；失败 ' + d.errors.length + ' 个' : ''), d.errors && d.errors.length ? 'err' : 'ok');
     } catch (e) { msg('cpMsg', '重算失败：' + e.message, 'err'); }
+  };
+  document.getElementById('memUser').onchange = function () {
+    var current = members.filter(function (m) { return String(m.userId) === text('memUser'); })[0];
+    fillMemberCompanies(current);
+    msg('memMsg', '', '');
+  };
+  document.getElementById('memLoad').onclick = async function () {
+    try { await loadMembers(); msg('memMsg', '已加载成员公司授权', 'ok'); }
+    catch (e) { msg('memMsg', '加载失败：' + e.message, 'err'); }
+  };
+  document.getElementById('memSave').onclick = async function () {
+    try {
+      var userId = num('memUser');
+      if (!userId) { msg('memMsg', '请先选择普通成员', 'err'); return; }
+      var selected = [].slice.call(document.getElementById('memCompanies').options)
+        .filter(function (o) { return o.selected; }).map(function (o) { return Number(o.value); });
+      await request('/haoyida/company/members/save', {method: 'POST', body: {userId: userId, companyIds: selected}});
+      msg('memMsg', '成员公司授权已保存', 'ok');
+      await loadMembers();
+    } catch (e) { msg('memMsg', '保存失败：' + e.message, 'err'); }
   };
   document.getElementById('activeCompanyBtn').onclick = async function () {
     try {

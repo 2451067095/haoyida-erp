@@ -90,6 +90,8 @@ def main():
         "/haoyida/delivery-note/data?number=XSCK00000000680",
         "/haoyida/company/list",
         "/haoyida/company/active",
+        "/haoyida/company/available",
+        "/haoyida/company/members",
         "/haoyida/cost-pool/status",
     ]
     for protected_path in protected_gets:
@@ -132,12 +134,17 @@ def main():
     credit = call("/haoyida/customer-term/credit-status?customerId=58", token=token)
     companies = call("/haoyida/company/list", token=token)
     active_company = call("/haoyida/company/active", token=token)
+    available_companies = call("/haoyida/company/available", token=token)
+    company_members = call("/haoyida/company/members", token=token)
     profit = call("/haoyida/order-profit/calculate", {
         "netSalesAmount": 500, "productCost": 400, "deliveryFee": 30, "otherDirectFee": 10,
     }, token=token)
     assert prices["code"] == 200 and isinstance(prices["data"], list), prices
     assert companies["code"] == 200 and isinstance(companies["data"], list) and len(companies["data"]) >= 1, companies
     assert active_company["code"] == 200 and active_company["data"]["companyId"], active_company
+    assert available_companies["code"] == 200 and isinstance(available_companies["data"], list), available_companies
+    assert active_company["data"]["companyId"] in [c["id"] for c in available_companies["data"]], available_companies
+    assert company_members["code"] == 200 and isinstance(company_members["data"], list), company_members
     assert credit["code"] == 200 and "outstanding" in credit["data"], credit
     assert credit["data"].get("companyId") == active_company["data"]["companyId"], credit
     assert "openOrderAmount" in credit["data"], credit

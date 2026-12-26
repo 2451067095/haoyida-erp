@@ -353,3 +353,7 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   Redis公司选择仅管理员生效。test123无头price list200/带头403/company select403；
   jsh哈希未变，test123恢复status2/原MD5，smoke通过。仍无公司成员授权。
   详见[公司覆盖权限-20261226.md](公司覆盖权限-20261226.md)。
+- 成员公司授权：迁移015新表`jsh_haoyida_user_company`；available/members/save API，
+  管理员给test123授权临时公司15后，test123可用15/select15，16返回403，select16 403；
+  清空授权并删15/16后仅DEFAULT、授权表0行。备份`membership-final` tables=38、
+  jsh_log223/223；UI成员授权标签通过；Maven9+smoke通过。详见[成员公司授权-v0.1.md](成员公司授权-v0.1.md)。

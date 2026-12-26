@@ -46,16 +46,13 @@ public class HaoyidaCompanyService {
 
     /**
      * Resolve the document company from a trusted optional request header;
-     * fall back to the tenant default. Only companies of the current tenant
-     * that are enabled are accepted.
+     * fall back to the session selection then default. Tenant admins may use any
+     * enabled company; other users need a company grant (default is always open).
      */
     public Long resolveCompanyId(Long tenantId, HttpServletRequest request) {
         String header = request == null ? null : request.getHeader("X-Haoyida-Company-Id");
         if (header == null || header.trim().isEmpty()) {
             return activeCompanyId(tenantId, request);
-        }
-        if (!isTenantAdminSession(tenantId, request)) {
-            throw new BusinessRunTimeException(403, "仅租户管理员可显式指定公司");
         }
         Long companyId;
         try {
@@ -69,6 +66,12 @@ public class HaoyidaCompanyService {
         if (count == null || count.intValue() == 0) {
             throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
         }
+        Long sessionUserId = sessionUserId(request);
+        if (!isTenantAdminSession(tenantId, request)
+                && !hasCompanyGrant(tenantId, sessionUserId, companyId)
+                && !companyId.equals(defaultCompanyId(tenantId))) {
+            throw new BusinessRunTimeException(403, "无权使用该公司：未分配该公司权限");
+        }
         return companyId;
     }
 
@@ -80,14 +83,13 @@ public class HaoyidaCompanyService {
         if (request != null) {
             Object selected = redisService.getObjectFromSessionByKey(request, "haoyidaCompanyId");
             if (selected != null) {
-                if (!isTenantAdminSession(tenantId, request)) {
-                    selected = null;
-                }
-            }
-            if (selected != null) {
                 try {
                     Long companyId = Long.valueOf(selected.toString());
-                    if (isEnabledCompany(tenantId, companyId)) {
+                    Long sessionUserId = sessionUserId(request);
+                    boolean allowed = isTenantAdminSession(tenantId, request)
+                            || hasCompanyGrant(tenantId, sessionUserId, companyId)
+                            || companyId.equals(defaultCompanyId(tenantId));
+                    if (allowed && isEnabledCompany(tenantId, companyId)) {
                         return companyId;
                     }
                 } catch (NumberFormatException ignored) {
@@ -96,6 +98,47 @@ public class HaoyidaCompanyService {
             }
         }
         return defaultCompanyId(tenantId);
+    }
+
+    private Long sessionUserId(HttpServletRequest request) {
+        if (request == null) return null;
+        Object value = redisService.getObjectFromSessionByKey(request, "userId");
+        if (value == null) return null;
+        try {
+            return Long.valueOf(value.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private boolean hasCompanyGrant(Long tenantId, Long userId, Long companyId) {
+        if (userId == null || companyId == null) return false;
+        Number count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM jsh_haoyida_user_company WHERE tenant_id=? AND user_id=? AND company_id=?",
+                Number.class, tenantId, userId, companyId);
+        return count != null && count.intValue() > 0;
+    }
+
+    public List<Map<String, Object>> availableCompanies(Long tenantId, HttpServletRequest request) {
+        List<Map<String, Object>> all = list(tenantId);
+        Long userId = sessionUserId(request);
+        boolean admin = isTenantAdminSession(tenantId, request);
+        List<Long> grants = new java.util.ArrayList<>();
+        if (!admin && userId != null) {
+            grants = jdbcTemplate.query(
+                    "SELECT company_id FROM jsh_haoyida_user_company WHERE tenant_id=? AND user_id=?",
+                    new Object[]{tenantId, userId}, (rs, rowNum) -> rs.getLong(1));
+        }
+        Long defaultId = defaultCompanyId(tenantId);
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+        for (Map<String, Object> row : all) {
+            Long cid = ((Number) row.get("id")).longValue();
+            if (row.get("enabled") instanceof Number && ((Number) row.get("enabled")).intValue() == 1
+                    && (admin || cid.equals(defaultId) || grants.contains(cid))) {
+                result.add(row);
+            }
+        }
+        return result;
     }
 
     /**
@@ -137,12 +180,67 @@ public class HaoyidaCompanyService {
         if (!isEnabledCompany(tenantId, companyId)) {
             throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
         }
+        Long userId = sessionUserId(request);
+        if (userId == null) {
+            throw new BusinessRunTimeException(403, "未登录或会话无效，无法切换公司");
+        }
+        boolean admin = isTenantAdminSession(tenantId, request);
+        if (!admin && !hasCompanyGrant(tenantId, userId, companyId)
+                && !companyId.equals(defaultCompanyId(tenantId))) {
+            throw new BusinessRunTimeException(403, "无权使用该公司：未分配该公司权限");
+        }
         String token = request == null ? null : request.getHeader("X-Access-Token");
         if (token == null || token.trim().isEmpty()) {
             throw new IllegalArgumentException("缺少登录会话，无法切换公司");
         }
         redisService.storageObjectBySession(token.trim(), "haoyidaCompanyId", companyId);
         return activeCompanyInfo(tenantId, request);
+    }
+
+    public List<Map<String, Object>> members(Long tenantId) {
+        List<Map<String, Object>> users = jdbcTemplate.queryForList(
+                "SELECT id AS userId, login_name AS loginName, username, status " +
+                        "FROM jsh_user WHERE tenant_id=? AND IFNULL(delete_flag,'0')<>'1' " +
+                        "AND id<>tenant_id ORDER BY id", tenantId);
+        for (Map<String, Object> user : users) {
+            Long uid = ((Number) user.get("userId")).longValue();
+            List<Long> ids = jdbcTemplate.query(
+                    "SELECT company_id FROM jsh_haoyida_user_company WHERE tenant_id=? AND user_id=? ORDER BY company_id",
+                    new Object[]{tenantId, uid}, (rs, rowNum) -> rs.getLong(1));
+            user.put("companyIds", ids);
+        }
+        return users;
+    }
+
+    @Transactional
+    public void saveMemberCompanies(Long tenantId, Long adminUserId, Long userId, List<Long> companyIds) {
+        if (userId == null) {
+            throw new IllegalArgumentException("userId 不能为空");
+        }
+        Number userCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM jsh_user WHERE id=? AND tenant_id=? AND IFNULL(delete_flag,'0')<>'1'",
+                Number.class, userId, tenantId);
+        if (userCount == null || userCount.intValue() == 0) {
+            throw new IllegalArgumentException("用户不存在或不属于当前租户");
+        }
+        if (userId.equals(tenantId)) {
+            throw new IllegalArgumentException("租户管理员默认拥有全部公司权限，无需配置成员授权");
+        }
+        if (companyIds != null) {
+            for (Long cid : companyIds) {
+                if (cid == null || !isEnabledCompany(tenantId, cid)) {
+                    throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
+                }
+            }
+        }
+        jdbcTemplate.update("DELETE FROM jsh_haoyida_user_company WHERE tenant_id=? AND user_id=?", tenantId, userId);
+        if (companyIds != null) {
+            for (Long cid : companyIds) {
+                jdbcTemplate.update(
+                        "INSERT IGNORE INTO jsh_haoyida_user_company (tenant_id, user_id, company_id, created_by) VALUES (?,?,?,?)",
+                        tenantId, userId, cid, adminUserId);
+            }
+        }
     }
 
     private boolean isEnabledCompany(Long tenantId, Long companyId) {
