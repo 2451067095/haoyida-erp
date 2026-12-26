@@ -299,6 +299,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   `/haoyida/workbench/embed`配前端static redirect，刷新仍保留原生壳。
   页面隐藏嵌入时重复header、改Ant主色、加sticky快捷导航；Playwright验证菜单/iframe/刷新。
   备份`20261226-ui-final`恢复tables=37、jsh_function67条、jsh_log179/179；仍非真正Vue页面。
+- 工作台进一步改为标签页（默认价格，切换订单费用/期间费用/汇总/公司/信用与到期），
+  新增“公司主档”UI可加载/编辑/新建公司；Playwright菜单内创建UI-TEST id8成功并清理，
+  恢复仅DEFAULT、头company_id全1；截图12/13。仍是iframe静态页。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。

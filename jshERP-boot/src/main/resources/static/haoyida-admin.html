@@ -39,6 +39,8 @@
       box-shadow: 0 1px 3px rgba(0,0,0,.05); }
     .quick-nav a { color: #1890ff; text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 4px; }
     .quick-nav a:hover { background: #e6f7ff; }
+    .quick-nav a.active { background: #e6f7ff; color: #1890ff; font-weight: 600; }
+    .tab-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -57,15 +59,15 @@
   </div>
   <div id="globalMsg" class="msg"></div>
   <nav class="quick-nav" aria-label="耗易达工作台快捷跳转">
-    <a href="#sec-price">客户价格</a>
-    <a href="#sec-order-cost">订单费用与利润</a>
-    <a href="#sec-opex">期间费用</a>
-    <a href="#sec-summary">贡献利润汇总</a>
-    <a href="#sec-credit">客户信用与账期</a>
-    <a href="#sec-due">到期日试算</a>
+    <a href="#sec-price" data-tab="price">客户价格</a>
+    <a href="#sec-order-cost" data-tab="order">订单费用与利润</a>
+    <a href="#sec-opex" data-tab="opex">期间费用</a>
+    <a href="#sec-summary" data-tab="summary">贡献利润汇总</a>
+    <a href="#sec-company" data-tab="company">公司主档</a>
+    <a href="#sec-credit" data-tab="credit">信用与到期</a>
   </nav>
   <div class="grid">
-    <section id="sec-price" class="wide">
+    <section id="sec-price" class="wide" data-tab="price">
       <h2>客户专属价格</h2>
       <p class="muted">有效日期内，销售类取价优先于原生“最近成交价/批发价”；同一(客户,商品,单位)重复保存即更新（对应后端 v0.1）。</p>
       <div>
@@ -84,7 +86,7 @@
         <tbody id="pRows"></tbody>
       </table>
     </section>
-    <section id="sec-order-cost" class="wide">
+    <section id="sec-order-cost" class="wide" data-tab="order">
       <h2>订单直接费用与贡献利润</h2>
       <p class="muted">按销售出库保存5类直接费用（仅租户管理员可写）；已启用费用会自动加入订单贡献利润测算。
         结果不是企业最终净利润，未完成成本法/期间费用/审批。</p>
@@ -109,7 +111,7 @@
         <tbody id="cRows"></tbody>
       </table>
     </section>
-    <section id="sec-opex" class="wide">
+    <section id="sec-opex" class="wide" data-tab="opex">
       <h2>企业经营期间费用</h2>
       <p class="muted">登记企业期间费用（仅租户管理员可写）；与订单直接费用分开保存，
         不与订单贡献利润相减，不是企业最终净利润。无审批/凭证/分摊。</p>
@@ -136,7 +138,7 @@
         <tbody id="oRows"></tbody>
       </table>
     </section>
-    <section id="sec-summary" class="wide">
+    <section id="sec-summary" class="wide" data-tab="summary">
       <h2>贡献利润汇总（只读）</h2>
       <p class="muted">按客户/业务员/月份查看净销售额、商品成本、商品毛利、直接费用与贡献利润；
         不是企业最终净利润。默认包含草稿，可切换仅已审核。</p>
@@ -158,7 +160,35 @@
         <tbody id="sRows"></tbody>
       </table>
     </section>
-    <section id="sec-credit">
+    <section id="sec-company" class="wide" data-tab="company">
+      <h2>公司主档（多公司基础，仅主档）</h2>
+      <p class="muted">当前只有公司主档；新建/修改需租户管理员。共享库存和成本池不按公司拆分；
+        单据公司归属目前由API请求头<code>X-Haoyida-Company-Id</code>指定，这页还没有公司切换。</p>
+      <div>
+        <label>公司 ID（留空新建）<input id="coId" type="number" min="1" placeholder="自动分配"></label>
+        <label>公司编码<input id="coCode" type="text" maxlength="32" value=""></label>
+        <label>公司名称<input id="coName" type="text" maxlength="100" value=""></label>
+        <label>联系人<input id="coContact" type="text" maxlength="100" value=""></label>
+        <label>电话<input id="coPhone" type="text" maxlength="50" value=""></label>
+        <label>地址<input id="coAddress" type="text" maxlength="200" value=""></label>
+        <label>Logo路径<input id="coLogo" type="text" maxlength="255" value=""></label>
+        <label>启用<select id="coEnabled"><option value="1">是</option><option value="0">否</option></select></label>
+        <label>默认<select id="coDefault"><option value="0">否</option><option value="1">是</option></select></label>
+      </div>
+      <div class="tab-actions">
+        <button id="coSave">保存公司主档</button>
+        <button id="coLoad" class="secondary">加载公司主档</button>
+        <button id="coNew" class="secondary">清空为新公司</button>
+      </div>
+      <div id="coMsg" class="msg"></div>
+      <div id="coNote" class="muted"></div>
+      <table>
+        <thead><tr><th>ID</th><th>编码</th><th>公司名称</th><th>联系人</th><th>电话</th>
+          <th>默认</th><th>启用</th><th>操作</th></tr></thead>
+        <tbody id="coRows"></tbody>
+      </table>
+    </section>
+    <section id="sec-credit" data-tab="credit">
       <h2>客户信用与账期</h2>
     <p class="muted">信用限额检查未结销售订单与新增/增额销售出库；未结订单为草稿、已审核或部分履约。
       到期日按自然日加账期天数，节假日未处理。</p>
@@ -177,7 +207,7 @@
         <tbody id="tRows"></tbody>
       </table>
     </section>
-    <section id="sec-due">
+    <section id="sec-due" data-tab="credit">
       <h2>到期日试算</h2>
       <p class="muted">只按配置账期天数试算；未接入发票日期、节假日、分期。</p>
       <div>
@@ -193,6 +223,7 @@
 (function () {
   'use strict';
   var API = '/jshERP-boot';
+  var companies = [];
   if (window.self !== window.top) document.body.classList.add('embedded');
   function token() {
     try {
@@ -290,10 +321,55 @@
       t.productCost + '；商品毛利 ' + t.productGrossProfit + '；直接费 ' + t.storedDirectFees +
       '；贡献利润 ' + t.contributionProfit + '；企业最终净利润=false';
   }
+  function fillCompany(r) {
+    document.getElementById('coId').value = r.id == null ? '' : r.id;
+    document.getElementById('coCode').value = r.companyCode || '';
+    document.getElementById('coName').value = r.companyName || '';
+    document.getElementById('coContact').value = r.contact || '';
+    document.getElementById('coPhone').value = r.phone || '';
+    document.getElementById('coAddress').value = r.address || '';
+    document.getElementById('coLogo').value = r.logoPath || '';
+    document.getElementById('coEnabled').value = String(r.enabled == null ? 1 : r.enabled);
+    document.getElementById('coDefault').value = String(r.isDefault == null ? 0 : r.isDefault);
+  }
+  async function loadCompanies() {
+    var res = await request('/haoyida/company/list');
+    companies = res.data || [];
+    if (!Array.isArray(companies)) companies = companies ? [companies] : [];
+    document.getElementById('coRows').innerHTML = companies.length ? companies.map(function (r) {
+      return '<tr><td>' + esc(r.id) + '</td><td>' + esc(r.companyCode) + '</td><td>' + esc(r.companyName) +
+        '</td><td>' + esc(r.contact || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' +
+        (Number(r.isDefault) === 1 ? '是' : '否') + '</td><td>' + (Number(r.enabled) === 1 ? '是' : '否') +
+        '</td><td><button type="button" class="secondary" data-co-id="' + esc(r.id) + '">编辑</button></td></tr>';
+    }).join('') : '<tr><td colspan="8">当前租户暂无公司主档</td></tr>';
+    var def = companies.filter(function (c) { return Number(c.isDefault) === 1; })[0];
+    document.getElementById('coNote').textContent = '当前租户 ' + companies.length + ' 家公司' +
+      (def ? '；默认公司：' + def.companyName + '（id=' + def.id + '）' : '；尚未设置默认公司');
+    if (!text('coId') && companies.length) fillCompany(companies[0]);
+  }
+  function showTab(tab) {
+    var found = false;
+    document.querySelectorAll('.grid > section[data-tab]').forEach(function (sec) {
+      var on = sec.getAttribute('data-tab') === tab;
+      sec.style.display = on ? '' : 'none';
+      if (on) found = true;
+    });
+    if (!found) return;
+    document.querySelectorAll('.quick-nav a[data-tab]').forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('data-tab') === tab);
+    });
+    window.scrollTo(0, 0);
+  }
+  function initTabs() {
+    document.querySelectorAll('.quick-nav a[data-tab]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); showTab(a.getAttribute('data-tab')); });
+    });
+    showTab('price');
+  }
   async function refresh() {
     if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
     document.getElementById('loginNotice').hidden = true;
-    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary(), loadCompanies()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
     catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
   }
   document.getElementById('pSave').onclick = async function () {
@@ -381,6 +457,35 @@
     try { await loadProfitSummary(); msg('sMsg', '利润汇总已刷新（订单贡献利润，不是企业最终净利润）', 'ok'); }
     catch (e) { msg('sMsg', '查询失败：' + e.message, 'err'); }
   };
+  document.getElementById('coLoad').onclick = async function () {
+    try { await loadCompanies(); msg('coMsg', '已加载公司主档', 'ok'); }
+    catch (e) { msg('coMsg', '加载失败：' + e.message, 'err'); }
+  };
+  document.getElementById('coNew').onclick = function () {
+    fillCompany({id: null, companyCode: '', companyName: '', contact: '', phone: '', address: '', logoPath: '',
+      enabled: 1, isDefault: 0});
+    msg('coMsg', '已清空表单，填写新公司后保存', '');
+  };
+  document.getElementById('coRows').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button[data-co-id]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-co-id');
+    var row = companies.filter(function (c) { return String(c.id) === String(id); })[0];
+    if (row) { fillCompany(row); msg('coMsg', '已把公司 id=' + row.id + ' 填入表单', ''); }
+  });
+  document.getElementById('coSave').onclick = async function () {
+    try {
+      var body = {companyCode: text('coCode'), companyName: text('coName'), contact: text('coContact'),
+        phone: text('coPhone'), address: text('coAddress'), logoPath: text('coLogo'),
+        enabled: num('coEnabled'), isDefault: num('coDefault')};
+      if (text('coId')) body.id = num('coId');
+      var saved = (await request('/haoyida/company/save', {method: 'POST', body: body})).data;
+      msg('coMsg', '公司主档已保存', 'ok');
+      await loadCompanies();
+      if (saved) fillCompany(saved);
+    } catch (e) { msg('coMsg', '保存失败：' + e.message, 'err'); }
+  };
+  initTabs();
   window.addEventListener('DOMContentLoaded', refresh);
 })();
 </script>
