@@ -339,3 +339,9 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 期间费用公司维度：迁移013给`operating_expense`加company_id，原3条/1700回填公司1；
   list/summary/save按当前公司。实测公司13登记12后只见12，切回1恢复3条/1700，清理后仅DEFAULT。
   备份`20261226-opex-company-final`；Maven9+smoke通过。详见[期间费用公司维度-v0.1.md](期间费用公司维度-v0.1.md)。
+- 信用账期公司维度：迁移014给`customer_term`加company_id/回填1条；
+  get/list/save、欠款（公司过滤出库/退货/收付款）、未结订单占用、信用检查均按公司。
+  公司14 c58限1000下订单721(id305)成功 open10/available990；公司1 c58限500/应收500
+  同额订单50991拒绝，未建单。清理临时订单/term/公司14后仅DEFAULT、头24全1；
+  备份`20261226-term-company-final` tables=37、term1/1、log211/211；Maven9+smoke通过。
+  期初余额仍租户级仅默认公司计入；audit日志未记公司。详见[信用账期公司维度-v0.1.md](信用账期公司维度-v0.1.md)。

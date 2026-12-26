@@ -2,6 +2,7 @@ package com.jsh.erp.controller;
 
 import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.datasource.entities.User;
+import com.jsh.erp.service.HaoyidaCompanyService;
 import com.jsh.erp.service.HaoyidaCustomerTermService;
 import com.jsh.erp.service.LogService;
 import com.jsh.erp.service.UserService;
@@ -28,6 +29,8 @@ public class HaoyidaCustomerTermController {
 
     @Resource
     private HaoyidaCustomerTermService customerTermService;
+    @Resource
+    private HaoyidaCompanyService companyService;
 
     @Resource
     private UserService userService;
@@ -36,29 +39,34 @@ public class HaoyidaCustomerTermController {
     private LogService logService;
 
     @GetMapping("/get")
-    public Map<String, Object> get(@RequestParam Long customerId) throws Exception {
+    public Map<String, Object> get(@RequestParam Long customerId, HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
-        return result(200, "OK", customerTermService.get(user.getTenantId(), customerId));
+        Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+        return result(200, "OK", customerTermService.get(user.getTenantId(), companyId, customerId));
     }
 
     @GetMapping("/list")
-    public Map<String, Object> list() throws Exception {
+    public Map<String, Object> list(HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
-        return result(200, "OK", customerTermService.list(user.getTenantId()));
+        Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+        return result(200, "OK", customerTermService.list(user.getTenantId(), companyId));
     }
 
     @GetMapping("/credit-status")
-    public Map<String, Object> creditStatus(@RequestParam Long customerId) throws Exception {
+    public Map<String, Object> creditStatus(@RequestParam Long customerId, HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
-        Map<String, Object> term = customerTermService.get(user.getTenantId(), customerId);
-        BigDecimal outstanding = customerTermService.outstandingReceivable(customerId);
+        Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+        Map<String, Object> term = customerTermService.get(user.getTenantId(), companyId, customerId);
+        BigDecimal outstanding = customerTermService.outstandingReceivable(user.getTenantId(), companyId, customerId);
         BigDecimal openOrderAmount = customerTermService.outstandingSalesOrderAmount(
-                user.getTenantId(), customerId, null);
+                user.getTenantId(), companyId, customerId, null);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("customerId", customerId);
+        data.put("companyId", companyId);
         data.put("outstanding", outstanding);
         data.put("openOrderAmount", openOrderAmount);
-        List<Map<String, Object>> openOrders = customerTermService.openSalesOrders(user.getTenantId(), customerId);
+        List<Map<String, Object>> openOrders = customerTermService.openSalesOrders(
+                user.getTenantId(), companyId, customerId);
         data.put("openOrders", openOrders);
         data.put("openOrderCount", openOrders.size());
         if (term == null) {
@@ -77,11 +85,13 @@ public class HaoyidaCustomerTermController {
     }
 
     @GetMapping("/due-date")
-    public Map<String, Object> dueDate(@RequestParam Long customerId, @RequestParam String billDate) throws Exception {
+    public Map<String, Object> dueDate(@RequestParam Long customerId, @RequestParam String billDate,
+                                       HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
         try {
             LocalDate parsedBillDate = LocalDate.parse(billDate.trim());
-            Map<String, Object> term = customerTermService.get(user.getTenantId(), customerId);
+            Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+            Map<String, Object> term = customerTermService.get(user.getTenantId(), companyId, customerId);
             if (term == null) {
                 return result(404, "该客户未配置账期", null);
             }
@@ -89,6 +99,7 @@ public class HaoyidaCustomerTermController {
             int graceDays = daysValue == null ? 0 : daysValue.intValue();
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("customerId", customerId);
+            data.put("companyId", companyId);
             data.put("billDate", parsedBillDate.toString());
             data.put("graceDays", graceDays);
             data.put("dueDate", customerTermService.dueDate(parsedBillDate, graceDays).toString());
@@ -127,12 +138,17 @@ public class HaoyidaCustomerTermController {
             return result(400, "enabled 只能是 0 或 1", null);
         }
         try {
-            customerTermService.save(user.getTenantId(), customerId, creditLimit, graceDays, enabled, user.getId());
+            Long companyId = body.getLong("companyId");
+            if (companyId == null) {
+                companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+            }
+            customerTermService.save(user.getTenantId(), companyId, customerId,
+                    creditLimit, graceDays, enabled, user.getId());
             logService.insertLogWithUserId(user.getId(), user.getTenantId(), "客户信用账期",
-                    "保存客户信用账期：客户=" + customerId + "，授信="
+                    "保存客户信用账期：公司=" + companyId + "，客户=" + customerId + "，授信="
                             + creditLimit.stripTrailingZeros().toPlainString()
                             + "，账期天数=" + graceDays + "，启用=" + enabled, request);
-            return result(200, "OK", customerTermService.get(user.getTenantId(), customerId));
+            return result(200, "OK", customerTermService.get(user.getTenantId(), companyId, customerId));
         } catch (IllegalArgumentException e) {
             return result(400, e.getMessage(), null);
         }

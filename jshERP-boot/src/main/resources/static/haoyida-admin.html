@@ -215,9 +215,9 @@
       </table>
     </section>
     <section id="sec-credit" data-tab="credit">
-      <h2>客户信用与账期</h2>
-    <p class="muted">信用限额检查未结销售订单与新增/增额销售出库；未结订单为草稿、已审核或部分履约。
-      到期日按自然日加账期天数，节假日未处理。</p>
+      <h2>客户信用与账期（当前业务公司）</h2>
+    <p class="muted">当前公司自己的授信、欠款余额和未结销售订单占用；信用限额检查未结销售订单与新增/增额销售出库；
+      未结订单为草稿、已审核或部分履约。到期日按自然日加账期天数，节假日未处理。</p>
       <div>
         <label>客户 ID<input id="tCustomer" type="number" min="1" value="58"></label>
         <label>信用额度<input id="tLimit" type="number" step="0.000001" min="0" value="500"></label>
@@ -234,7 +234,7 @@
       </table>
     </section>
     <section id="sec-due" data-tab="credit">
-      <h2>到期日试算</h2>
+      <h2>到期日试算（当前业务公司）</h2>
       <p class="muted">只按配置账期天数试算；未接入发票日期、节假日、分期。</p>
       <div>
         <label>客户 ID<input id="dCustomer" type="number" min="1" value="58"></label>
@@ -557,6 +557,7 @@
       await loadCompanies();
       try { await loadPrices(); } catch (e) {}
       try { await loadOpex(); } catch (e) {}
+      try { await loadTerms(); } catch (e) {}
     } catch (e) {
       document.getElementById('activeCompanyMsg').textContent = '切换失败：' + e.message;
     }

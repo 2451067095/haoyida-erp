@@ -1261,15 +1261,17 @@ public class DepotHeadService {
         if (BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
                 && BusinessConstants.SUB_TYPE_SALES.equals(depotHead.getSubType())
                 && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            Long creditCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
             haoyidaCustomerTermService.checkCreditForSale(
-                    userInfo.getTenantId(), depotHead.getOrganId(), getDebtByBill(depotHead),
+                    userInfo.getTenantId(), creditCompanyId, depotHead.getOrganId(), getDebtByBill(depotHead),
                     depotHead.getLinkNumber(), userInfo.getId(), request);
         }
         if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())
                 && BusinessConstants.SUB_TYPE_SALES_ORDER.equals(depotHead.getSubType())
                 && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            Long creditCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
             haoyidaCustomerTermService.checkCreditForSalesOrder(
-                    userInfo.getTenantId(), depotHead.getOrganId(), null,
+                    userInfo.getTenantId(), creditCompanyId, depotHead.getOrganId(), null,
                     getDebtByBill(depotHead), userInfo.getId(), request);
         }
         if(StringUtil.isNotEmpty(depotHead.getAccountIdList())){
@@ -1398,16 +1400,18 @@ public class DepotHeadService {
             }
             BigDecimal increase = getDebtByBill(depotHead).subtract(oldDebt);
             if (increase.compareTo(BigDecimal.ZERO) > 0) {
+                Long creditCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
                 haoyidaCustomerTermService.checkCreditForSale(
-                        userInfo.getTenantId(), depotHead.getOrganId(), increase,
+                        userInfo.getTenantId(), creditCompanyId, depotHead.getOrganId(), increase,
                         depotHead.getLinkNumber(), userInfo.getId(), request);
             }
         }
         if (BusinessConstants.DEPOTHEAD_TYPE_OTHER.equals(depotHead.getType())
                 && BusinessConstants.SUB_TYPE_SALES_ORDER.equals(depotHead.getSubType())
                 && userInfo != null && userInfo.getTenantId() != null && depotHead.getOrganId() != null) {
+            Long creditCompanyId = haoyidaCompanyService.resolveCompanyId(userInfo.getTenantId(), request);
             haoyidaCustomerTermService.checkCreditForSalesOrder(
-                    userInfo.getTenantId(), depotHead.getOrganId(), depotHead.getNumber(),
+                    userInfo.getTenantId(), creditCompanyId, depotHead.getOrganId(), depotHead.getNumber(),
                     getDebtByBill(depotHead), userInfo.getId(), request);
         }
         //获取之前的会员id
