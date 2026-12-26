@@ -302,6 +302,8 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
 - 工作台进一步改为标签页（默认价格，切换订单费用/期间费用/汇总/公司/信用与到期），
   新增“公司主档”UI可加载/编辑/新建公司；Playwright菜单内创建UI-TEST id8成功并清理，
   恢复仅DEFAULT、头company_id全1；截图12/13。仍是iframe静态页。
+- 工作台再加“共享成本池”标签：显示flag=1/粒度/缺成本商品/跨仓当前成本表，
+  Playwright点重算成功9/9、值不变（568=11/570=8/588=11/619=12）；截图14。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。

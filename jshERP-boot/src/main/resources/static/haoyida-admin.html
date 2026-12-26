@@ -64,6 +64,7 @@
     <a href="#sec-opex" data-tab="opex">期间费用</a>
     <a href="#sec-summary" data-tab="summary">贡献利润汇总</a>
     <a href="#sec-company" data-tab="company">公司主档</a>
+    <a href="#sec-costpool" data-tab="costpool">共享成本池</a>
     <a href="#sec-credit" data-tab="credit">信用与到期</a>
   </nav>
   <div class="grid">
@@ -186,6 +187,22 @@
         <thead><tr><th>ID</th><th>编码</th><th>公司名称</th><th>联系人</th><th>电话</th>
           <th>默认</th><th>启用</th><th>操作</th></tr></thead>
         <tbody id="coRows"></tbody>
+      </table>
+    </section>
+    <section id="sec-costpool" class="wide" data-tab="costpool">
+      <h2>共享成本池（按商品跨仓）</h2>
+      <p class="muted">多公司共享仓库库存，同一商品在所有仓库共用一个移动平均成本；
+        当前成本只用于后续出库，历史出库成本不自动重算。仅租户管理员可查看/重算。</p>
+      <div class="tab-actions">
+        <button id="cpLoad" class="secondary">查看共享成本状态</button>
+        <button id="cpRecalc" class="secondary">重算当前成本</button>
+      </div>
+      <div id="cpMsg" class="msg"></div>
+      <div id="cpNote" class="muted"></div>
+      <table>
+        <thead><tr><th>商品ID</th><th>商品</th><th>条码</th><th>仓库ID</th><th>库存数量</th>
+          <th>共享当前成本</th><th>商品档案采购价</th></tr></thead>
+        <tbody id="cpRows"></tbody>
       </table>
     </section>
     <section id="sec-credit" data-tab="credit">
@@ -347,6 +364,21 @@
       (def ? '；默认公司：' + def.companyName + '（id=' + def.id + '）' : '；尚未设置默认公司');
     if (!text('coId') && companies.length) fillCompany(companies[0]);
   }
+  async function loadCostPool() {
+    var d = (await request('/haoyida/cost-pool/status')).data || {};
+    var rows = d.rows || [];
+    var missing = d.nullCurrentUnitPriceMaterialIds || [];
+    document.getElementById('cpRows').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td>' + esc(r.materialId) + '</td><td>' + esc(r.materialName) + '</td><td>' + esc(r.barCode || '') +
+        '</td><td>' + esc(r.depotId == null ? '—' : r.depotId) + '</td><td>' +
+        esc(r.currentNumber == null ? '—' : r.currentNumber) + '</td><td>' +
+        esc(r.currentUnitPrice == null ? '—' : r.currentUnitPrice) + '</td><td>' + esc(r.purchaseDecimal) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7">暂无商品库存成本数据</td></tr>';
+    document.getElementById('cpNote').textContent = 'move_avg_price_flag=' +
+      (d.moveAvgPriceFlag ? '1（已启用）' : '0（未启用）') + '；粒度=' + (d.granularity || '') +
+      '；当前成本为空的商品：' + (missing.length ? missing.join(', ') : '无') +
+      '；历史出库成本不自动重算。';
+  }
   function showTab(tab) {
     var found = false;
     document.querySelectorAll('.grid > section[data-tab]').forEach(function (sec) {
@@ -369,7 +401,7 @@
   async function refresh() {
     if (!token()) { document.getElementById('loginNotice').hidden = false; return; }
     document.getElementById('loginNotice').hidden = true;
-    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary(), loadCompanies()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
+    try { await Promise.all([loadPrices(), loadTerms(), loadCosts(), loadOpex(), loadProfitSummary(), loadCompanies(), loadCostPool()]); msg('globalMsg', '已加载当前租户扩展配置', 'ok'); }
     catch (e) { msg('globalMsg', '加载失败：' + e.message, 'err'); }
   }
   document.getElementById('pSave').onclick = async function () {
@@ -484,6 +516,19 @@
       await loadCompanies();
       if (saved) fillCompany(saved);
     } catch (e) { msg('coMsg', '保存失败：' + e.message, 'err'); }
+  };
+  document.getElementById('cpLoad').onclick = async function () {
+    try { await loadCostPool(); msg('cpMsg', '已加载共享成本池状态', 'ok'); }
+    catch (e) { msg('cpMsg', '加载失败：' + e.message, 'err'); }
+  };
+  document.getElementById('cpRecalc').onclick = async function () {
+    if (!window.confirm('重算会更新 current_unit_price，不重算历史出库成本；确认继续？')) return;
+    try {
+      var d = (await request('/haoyida/cost-pool/recalculate', {method: 'POST', body: {}})).data || {};
+      await loadCostPool();
+      msg('cpMsg', '重算完成：成功 ' + d.succeeded + '/' + d.materialCount +
+        (d.errors && d.errors.length ? '；失败 ' + d.errors.length + ' 个' : ''), d.errors && d.errors.length ? 'err' : 'ok');
+    } catch (e) { msg('cpMsg', '重算失败：' + e.message, 'err'); }
   };
   initTabs();
   window.addEventListener('DOMContentLoaded', refresh);
