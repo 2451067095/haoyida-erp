@@ -294,6 +294,11 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   备份`20261226-moveavg-final`：`RESTORE_OK tables=37`，initial_stock4/4、
   head24/24、account_head3/3、company1/1、jsh_log178/178；冒烟通过。
   历史成本未重算；仅测568出库，退货/负库存/多单位/含税成本未验。
+- 用户反馈自研页面UI撕裂；接入原生菜单：`jsh_function`新增`0900耗易达扩展`/`090001耗易达工作台`
+  （id262/263，IframePageView，admin角色RoleFunctions追加）；菜单路由
+  `/haoyida/workbench/embed`配前端static redirect，刷新仍保留原生壳。
+  页面隐藏嵌入时重复header、改Ant主色、加sticky快捷导航；Playwright验证菜单/iframe/刷新。
+  备份`20261226-ui-final`恢复tables=37、jsh_function67条、jsh_log179/179；仍非真正Vue页面。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。

@@ -3,23 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>耗易达扩展管理 · 客户价格、信用账期与订单费用</title>
+  <title>耗易达工作台 · 客户价格、信用账期与订单费用</title>
   <style>
     :root { color-scheme: light; font-family: "Microsoft YaHei", system-ui, sans-serif; }
-    body { margin: 0; background: #f3f6f8; color: #213547; }
-    header { background: #1c5e91; color: white; padding: 18px 28px; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: #f0f2f5; color: #213547; }
+    header { background: #1890ff; color: white; padding: 18px 28px; }
+    body.embedded header { display: none; }
+    body.embedded main { max-width: none; margin: 0; padding: 12px 16px 24px; }
     h1 { font-size: 21px; margin: 0 0 4px; }
     main { max-width: 1240px; margin: 22px auto; padding: 0 18px; }
     .notice { background: #fff7df; border: 1px solid #e6d295; padding: 12px 16px; border-radius: 6px; margin-bottom: 18px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    section { background: white; border: 1px solid #d8e1e8; border-radius: 8px; padding: 18px; min-width: 0; }
+    section { background: white; border: 1px solid #e8e8e8; border-radius: 4px; padding: 18px; min-width: 0; scroll-margin-top: 56px; }
     @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     h2 { font-size: 18px; margin-top: 0; }
     label { display: inline-block; margin: 6px 10px 6px 0; font-size: 13px; }
     input[type=text], input[type=number], input[type=date] { display: block; margin-top: 4px; padding: 6px 8px; border: 1px solid #aebbc6; border-radius: 4px; min-width: 120px; }
     select { padding: 6px; }
-    button { background: #1c5e91; border: 0; border-radius: 4px; color: white; padding: 8px 15px; cursor: pointer; }
-    button.secondary { background: #5d6b77; }
+    button { background: #1890ff; border: 1px solid #1890ff; border-radius: 4px; color: white; padding: 7px 15px; cursor: pointer; }
+    button:hover { background: #40a9ff; border-color: #40a9ff; }
+    button.secondary { background: #fff; color: #333; border-color: #d9d9d9; }
+    button.secondary:hover { color: #1890ff; border-color: #1890ff; }
     button:disabled { opacity: .5; cursor: default; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid #e7edf2; vertical-align: top; }
@@ -29,24 +34,38 @@
     .muted { color: #697781; font-size: 13px; }
     code { background: #eef3f7; padding: 1px 4px; border-radius: 3px; }
     .wide { grid-column: 1 / -1; }
+    .quick-nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px;
+      background: #fff; border: 1px solid #e8e8e8; border-radius: 4px; padding: 7px 10px; margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .quick-nav a { color: #1890ff; text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 4px; }
+    .quick-nav a:hover { background: #e6f7ff; }
   </style>
 </head>
 <body>
 <header>
-  <h1>耗易达扩展管理（最小后台）</h1>
-  <div>客户专属价格 / 客户信用与账期 / 订单直接费用与贡献利润 · 华夏ERP 3.6-SNAPSHOT 二次开发</div>
+  <h1>耗易达工作台</h1>
+  <div>客户专属价格 / 客户信用与账期 / 订单直接费用 / 期间费用 / 贡献利润 · 华夏ERP 二次开发</div>
 </header>
 <main>
   <div id="loginNotice" class="notice" hidden>
     尚未检测到华夏ERP登录会话。请先打开 <a href="/user/login">/user/login</a> 登录，再返回刷新本页。
   </div>
   <div class="notice">
-    这是供开发/验收使用的独立管理页，不在原生左侧菜单内。修改会写入当前租户，请输入核对后的客户/商品 ID。
-    客户价格只在“新增/编辑出库”的信用拦截和原生取价时使用，仍不是完整价格权限体系。
+    已接入原生左侧菜单 <strong>耗易达扩展 → 耗易达工作台</strong>。当前是开发验收环境，
+    修改会写入当前租户，请输入核对后的客户/商品 ID。客户价格用于销售出库取价与信用拦截，
+    仍未完成完整价格权限、正式成本法和审批。
   </div>
   <div id="globalMsg" class="msg"></div>
+  <nav class="quick-nav" aria-label="耗易达工作台快捷跳转">
+    <a href="#sec-price">客户价格</a>
+    <a href="#sec-order-cost">订单费用与利润</a>
+    <a href="#sec-opex">期间费用</a>
+    <a href="#sec-summary">贡献利润汇总</a>
+    <a href="#sec-credit">客户信用与账期</a>
+    <a href="#sec-due">到期日试算</a>
+  </nav>
   <div class="grid">
-    <section class="wide">
+    <section id="sec-price" class="wide">
       <h2>客户专属价格</h2>
       <p class="muted">有效日期内，销售类取价优先于原生“最近成交价/批发价”；同一(客户,商品,单位)重复保存即更新（对应后端 v0.1）。</p>
       <div>
@@ -65,7 +84,7 @@
         <tbody id="pRows"></tbody>
       </table>
     </section>
-    <section class="wide">
+    <section id="sec-order-cost" class="wide">
       <h2>订单直接费用与贡献利润</h2>
       <p class="muted">按销售出库保存5类直接费用（仅租户管理员可写）；已启用费用会自动加入订单贡献利润测算。
         结果不是企业最终净利润，未完成成本法/期间费用/审批。</p>
@@ -90,7 +109,7 @@
         <tbody id="cRows"></tbody>
       </table>
     </section>
-    <section class="wide">
+    <section id="sec-opex" class="wide">
       <h2>企业经营期间费用</h2>
       <p class="muted">登记企业期间费用（仅租户管理员可写）；与订单直接费用分开保存，
         不与订单贡献利润相减，不是企业最终净利润。无审批/凭证/分摊。</p>
@@ -117,7 +136,7 @@
         <tbody id="oRows"></tbody>
       </table>
     </section>
-    <section class="wide">
+    <section id="sec-summary" class="wide">
       <h2>贡献利润汇总（只读）</h2>
       <p class="muted">按客户/业务员/月份查看净销售额、商品成本、商品毛利、直接费用与贡献利润；
         不是企业最终净利润。默认包含草稿，可切换仅已审核。</p>
@@ -139,7 +158,7 @@
         <tbody id="sRows"></tbody>
       </table>
     </section>
-    <section>
+    <section id="sec-credit">
       <h2>客户信用与账期</h2>
     <p class="muted">信用限额检查未结销售订单与新增/增额销售出库；未结订单为草稿、已审核或部分履约。
       到期日按自然日加账期天数，节假日未处理。</p>
@@ -158,7 +177,7 @@
         <tbody id="tRows"></tbody>
       </table>
     </section>
-    <section>
+    <section id="sec-due">
       <h2>到期日试算</h2>
       <p class="muted">只按配置账期天数试算；未接入发票日期、节假日、分期。</p>
       <div>
@@ -174,6 +193,7 @@
 (function () {
   'use strict';
   var API = '/jshERP-boot';
+  if (window.self !== window.top) document.body.classList.add('embedded');
   function token() {
     try {
       var raw = window.localStorage.getItem('pro__Access-Token');
