@@ -62,6 +62,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [多公司一期：公司主档 v0.1（仅主档表/API，未接业务单据）](docs/haoyida/公司主档-v0.1.md)
 - [公司单据归属 v0.1（表头company_id/创建归属/按公司管理汇总；部分实现）](docs/haoyida/公司单据归属-v0.1.md)
 - [公司收付款归属 v0.1（account_head.company_id回填/新增归属；部分实现）](docs/haoyida/公司收付款归属-v0.1.md)
+- [共享成本池核查 2026-12-26（确认按商品跨仓；原生flag=0尚未启用移动平均）](docs/haoyida/共享成本池核查-20261226.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
 - [客户价/信用账期保存的原生操作日志](docs/haoyida/客户配置操作日志-20261225.md)

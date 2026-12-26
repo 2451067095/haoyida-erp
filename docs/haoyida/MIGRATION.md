@@ -279,6 +279,10 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   `SK00000000718`id131得到company7、delete返回200后物理清理回3条/1公司；
   未实现公司收付款报表/account账户隔离。备份`20261226-acct-company-final`
   恢复`tables=37`、account_head3/3、jsh_log171/171。
+- 共享成本口径核查（2026-12-26）：用户确认粒度**按商品跨仓共享移动平均**。
+  查原生`move_avg_price_flag=0`当前用最近采购价；`updateUnitPriceByMId`按material_id
+  全仓更新、`getCurrentUnitPriceByMId` limit1，天然跨仓共享。要落地需切换flag并重算/
+  复核current_unit_price；**尚未切换、未重算**。详见[共享成本池核查-20261226.md](共享成本池核查-20261226.md)。
 - 信用占用明细：credit-status新增`openOrders`与`openOrderCount`；实测客户59一笔
   XSDD...696，订单20/已履约0/剩余20，与openOrderAmount20一致；客户58空。只读说明，不改计算。
 - 按客户贡献利润汇总 v0.1：只读 `GET /haoyida/order-profit/by-customer?beginDate=&endDate=`。
