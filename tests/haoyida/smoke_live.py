@@ -88,6 +88,9 @@ def main():
         "/haoyida/operating-expense/list",
         "/haoyida/operating-expense/summary",
         "/haoyida/delivery-note/data?number=XSCK00000000680",
+        "/haoyida/company/list",
+        "/haoyida/company/active",
+        "/haoyida/cost-pool/status",
     ]
     for protected_path in protected_gets:
         assert_unauthenticated(protected_path)
@@ -127,11 +130,16 @@ def main():
     assert units["code"] == 200 and units["data"]["total"] >= 1, units
     prices = call("/haoyida/customer-price/list", token=token)
     credit = call("/haoyida/customer-term/credit-status?customerId=58", token=token)
+    companies = call("/haoyida/company/list", token=token)
+    active_company = call("/haoyida/company/active", token=token)
     profit = call("/haoyida/order-profit/calculate", {
         "netSalesAmount": 500, "productCost": 400, "deliveryFee": 30, "otherDirectFee": 10,
     }, token=token)
     assert prices["code"] == 200 and isinstance(prices["data"], list), prices
+    assert companies["code"] == 200 and isinstance(companies["data"], list) and len(companies["data"]) >= 1, companies
+    assert active_company["code"] == 200 and active_company["data"]["companyId"], active_company
     assert credit["code"] == 200 and "outstanding" in credit["data"], credit
+    assert credit["data"].get("companyId") == active_company["data"]["companyId"], credit
     assert "openOrderAmount" in credit["data"], credit
     assert isinstance(credit["data"].get("openOrders"), list), credit
     assert credit["data"].get("openOrderCount") == len(credit["data"]["openOrders"]), credit
@@ -152,9 +160,12 @@ def main():
     by_company = call("/haoyida/order-profit/by-company", token=token)
     assert by_company["code"] == 200 and isinstance(by_company["data"]["rows"], list), by_company
     assert by_company["data"]["finalNetProfit"] is False, by_company
+    assert "operatingExpense" in by_company["data"]["totals"], by_company
+    assert "managementResultAfterOperatingExpense" in by_company["data"]["totals"], by_company
     opex = call("/haoyida/operating-expense/summary?beginDate=2026-12-01&endDate=2026-12-31", token=token)
     assert opex["code"] == 200 and "totalAmount" in opex["data"], opex
     assert opex["data"]["finalNetProfit"] is False, opex
+    assert opex["data"].get("companyId") == active_company["data"]["companyId"], opex
     note = call("/haoyida/delivery-note/data?number=XSCK00000000680", token=token)
     assert note["code"] == 200 and note["data"]["containsPrice"] is False, note
     assert note["data"]["printCopies"] == 3 and len(note["data"]["items"]) >= 1, note
