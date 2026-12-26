@@ -336,3 +336,6 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   测试中发现联表未加别名导致list500，修复后复测通过。
   备份`20261226-price-company-final` tables=37、价2/2、公司1/1、jsh_log198/198；
   Maven9+smoke通过。详见[客户价公司维度-v0.1.md](客户价公司维度-v0.1.md)。
+- 期间费用公司维度：迁移013给`operating_expense`加company_id，原3条/1700回填公司1；
+  list/summary/save按当前公司。实测公司13登记12后只见12，切回1恢复3条/1700，清理后仅DEFAULT。
+  备份`20261226-opex-company-final`；Maven9+smoke通过。详见[期间费用公司维度-v0.1.md](期间费用公司维度-v0.1.md)。

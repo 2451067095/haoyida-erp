@@ -2,6 +2,7 @@ package com.jsh.erp.controller;
 
 import com.alibaba.fastjson.JSONObject;
 import com.jsh.erp.datasource.entities.User;
+import com.jsh.erp.service.HaoyidaCompanyService;
 import com.jsh.erp.service.HaoyidaOperatingExpenseService;
 import com.jsh.erp.service.LogService;
 import com.jsh.erp.service.UserService;
@@ -29,6 +30,8 @@ public class HaoyidaOperatingExpenseController {
 
     @Resource
     private HaoyidaOperatingExpenseService expenseService;
+    @Resource
+    private HaoyidaCompanyService companyService;
 
     @Resource
     private UserService userService;
@@ -38,11 +41,13 @@ public class HaoyidaOperatingExpenseController {
 
     @GetMapping("/list")
     public Map<String, Object> list(@RequestParam(required = false) String beginDate,
-                                    @RequestParam(required = false) String endDate) throws Exception {
+                                    @RequestParam(required = false) String endDate,
+                                    HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
         if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看企业经营费用", null);
         try {
-            return result(200, "OK", expenseService.list(user.getTenantId(),
+            Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+            return result(200, "OK", expenseService.list(user.getTenantId(), companyId,
                     parseDate(beginDate), parseDate(endDate)));
         } catch (DateTimeParseException e) {
             return result(400, "日期必须为YYYY-MM-DD", null);
@@ -53,11 +58,13 @@ public class HaoyidaOperatingExpenseController {
 
     @GetMapping("/summary")
     public Map<String, Object> summary(@RequestParam(required = false) String beginDate,
-                                       @RequestParam(required = false) String endDate) throws Exception {
+                                       @RequestParam(required = false) String endDate,
+                                       HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
         if (!isTenantAdmin(user)) return result(403, "仅租户管理员可查看企业经营费用", null);
         try {
-            return result(200, "OK", expenseService.summary(user.getTenantId(),
+            Long companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+            return result(200, "OK", expenseService.summary(user.getTenantId(), companyId,
                     parseDate(beginDate), parseDate(endDate)));
         } catch (DateTimeParseException e) {
             return result(400, "日期必须为YYYY-MM-DD", null);
@@ -80,10 +87,14 @@ public class HaoyidaOperatingExpenseController {
             LocalDate expenseDate = LocalDate.parse(dateText.trim());
             BigDecimal amount = body.getBigDecimal("amount");
             String category = body.getString("category");
-            Map<String, Object> saved = expenseService.save(user.getTenantId(), user.getId(),
+            Long companyId = body.getLong("companyId");
+            if (companyId == null) {
+                companyId = companyService.resolveCompanyId(user.getTenantId(), request);
+            }
+            Map<String, Object> saved = expenseService.save(user.getTenantId(), companyId, user.getId(),
                     expenseDate, category, amount, body.getString("remark"));
             logService.insertLogWithUserId(user.getId(), user.getTenantId(), "企业经营费用",
-                    "登记企业经营费用：日期=" + expenseDate + "，类别=" + category + "，金额="
+                    "登记企业经营费用：公司=" + companyId + "，日期=" + expenseDate + "，类别=" + category + "，金额="
                             + (amount == null ? "" : amount.stripTrailingZeros().toPlainString()), request);
             return result(200, "OK", saved);
         } catch (DateTimeParseException e) {

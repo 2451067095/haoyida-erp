@@ -29,21 +29,21 @@ public class HaoyidaOperatingExpenseService {
     @Resource
     private JdbcTemplate jdbcTemplate;
 
-    public List<Map<String, Object>> list(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+    public List<Map<String, Object>> list(Long tenantId, Long companyId, LocalDate beginDate, LocalDate endDate) {
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
         LocalDate begin = beginDate == null ? LocalDate.of(1990, 1, 1) : beginDate;
         if (end.isBefore(begin)) {
             throw new IllegalArgumentException("endDate 不能早于 beginDate");
         }
         return jdbcTemplate.queryForList(
-                "SELECT id, tenant_id AS tenantId, expense_date AS expenseDate, category, amount, remark, " +
+                "SELECT id, tenant_id AS tenantId, company_id AS companyId, expense_date AS expenseDate, category, amount, remark, " +
                         "enabled, created_by AS createdBy, created_at AS createdAt, updated_at AS updatedAt " +
-                        "FROM jsh_haoyida_operating_expense WHERE tenant_id=? AND enabled=1 " +
+                        "FROM jsh_haoyida_operating_expense WHERE tenant_id=? AND company_id=? AND enabled=1 " +
                         "AND expense_date>=? AND expense_date<=? ORDER BY expense_date DESC, id DESC",
-                tenantId, Date.valueOf(begin), Date.valueOf(end));
+                tenantId, companyId, Date.valueOf(begin), Date.valueOf(end));
     }
 
-    public Map<String, Object> summary(Long tenantId, LocalDate beginDate, LocalDate endDate) {
+    public Map<String, Object> summary(Long tenantId, Long companyId, LocalDate beginDate, LocalDate endDate) {
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
         LocalDate begin = beginDate == null ? LocalDate.of(1990, 1, 1) : beginDate;
         if (end.isBefore(begin)) {
@@ -51,9 +51,9 @@ public class HaoyidaOperatingExpenseService {
         }
         List<Map<String, Object>> raw = jdbcTemplate.queryForList(
                 "SELECT category, COALESCE(SUM(amount),0) AS amount, COUNT(*) AS rowCount " +
-                        "FROM jsh_haoyida_operating_expense WHERE tenant_id=? AND enabled=1 " +
+                        "FROM jsh_haoyida_operating_expense WHERE tenant_id=? AND company_id=? AND enabled=1 " +
                         "AND expense_date>=? AND expense_date<=? GROUP BY category ORDER BY category",
-                tenantId, Date.valueOf(begin), Date.valueOf(end));
+                tenantId, companyId, Date.valueOf(begin), Date.valueOf(end));
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         long rowCount = 0;
@@ -70,6 +70,7 @@ public class HaoyidaOperatingExpenseService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("beginDate", begin.toString());
         result.put("endDate", end.toString());
+        result.put("companyId", companyId);
         result.put("rows", rows);
         result.put("totalAmount", total);
         result.put("rowCount", rowCount);
@@ -78,8 +79,14 @@ public class HaoyidaOperatingExpenseService {
         return result;
     }
 
-    public Map<String, Object> save(Long tenantId, Long userId, LocalDate expenseDate, String category,
+    public Map<String, Object> save(Long tenantId, Long companyId, Long userId, LocalDate expenseDate, String category,
                                     BigDecimal amount, String remark) {
+        Integer companies = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM jsh_haoyida_company WHERE id=? AND tenant_id=? AND enabled=1",
+                Integer.class, companyId, tenantId);
+        if (companies == null || companies == 0) {
+            throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
+        }
         if (expenseDate == null) {
             throw new IllegalArgumentException("expenseDate 不能为空");
         }
@@ -95,10 +102,10 @@ public class HaoyidaOperatingExpenseService {
         String normalized = category.trim();
         jdbcTemplate.update(
                 "INSERT INTO jsh_haoyida_operating_expense " +
-                        "(tenant_id, expense_date, category, amount, remark, created_by) VALUES (?,?,?,?,?,?)",
-                tenantId, Date.valueOf(expenseDate), normalized, amount, remark, userId);
+                        "(tenant_id, company_id, expense_date, category, amount, remark, created_by) VALUES (?,?,?,?,?,?,?)",
+                tenantId, companyId, Date.valueOf(expenseDate), normalized, amount, remark, userId);
         return jdbcTemplate.queryForMap(
-                "SELECT id, tenant_id AS tenantId, expense_date AS expenseDate, category, amount, remark, " +
+                "SELECT id, tenant_id AS tenantId, company_id AS companyId, expense_date AS expenseDate, category, amount, remark, " +
                         "enabled, created_by AS createdBy, created_at AS createdAt " +
                         "FROM jsh_haoyida_operating_expense WHERE tenant_id=? ORDER BY id DESC LIMIT 1",
                 tenantId);

@@ -66,6 +66,7 @@ cd jshERP-web && npm install && NODE_OPTIONS=--openssl-legacy-provider npm run b
 - [界面整合 2026-12-26（原生左侧菜单/iframe/刷新保持原生壳/视觉统一）](docs/haoyida/界面整合-20261226.md)
 - [当前公司上下文 v0.1（会话级切换、无需请求头的新单归属）](docs/haoyida/当前公司上下文-v0.1.md)
 - [客户价公司维度 v0.1（customer_price.company_id；原生取价跟随当前公司）](docs/haoyida/客户价公司维度-v0.1.md)
+- [期间费用公司维度 v0.1（operating_expense.company_id；列表/汇总跟随当前公司）](docs/haoyida/期间费用公司维度-v0.1.md)
 - [v0.1-dev-preview.7 发布说明（多公司基础/共享移动平均/界面整合，开发预览）](docs/haoyida/发布说明-v0.1-dev-preview.7.md)
 - [客户专属价格 v0.1](docs/haoyida/客户专属价格-v0.1.md)：首个业务缺口扩展
 - [客户信用与账期 v0.1](docs/haoyida/客户信用与账期-v0.1.md)：额度/天数配置与到期日计算
