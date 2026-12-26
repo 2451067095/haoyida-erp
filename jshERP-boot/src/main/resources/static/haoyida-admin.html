@@ -41,6 +41,9 @@
     .quick-nav a:hover { background: #e6f7ff; }
     .quick-nav a.active { background: #e6f7ff; color: #1890ff; font-weight: 600; }
     .tab-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .company-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff;
+      border: 1px solid #e8e8e8; border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; }
+    .company-bar label { margin: 0; }
   </style>
 </head>
 <body>
@@ -56,6 +59,11 @@
     已接入原生左侧菜单 <strong>耗易达扩展 → 耗易达工作台</strong>。当前是开发验收环境，
     修改会写入当前租户，请输入核对后的客户/商品 ID。客户价格用于销售出库取价与信用拦截，
     仍未完成完整价格权限、正式成本法和审批。
+  </div>
+  <div class="company-bar">
+    <label>当前业务公司<select id="activeCompany"></select></label>
+    <button id="activeCompanyBtn" class="secondary">设为当前公司</button>
+    <span id="activeCompanyMsg" class="muted">只影响后续新单据归属；历史单据不迁移</span>
   </div>
   <div id="globalMsg" class="msg"></div>
   <nav class="quick-nav" aria-label="耗易达工作台快捷跳转">
@@ -350,8 +358,9 @@
     document.getElementById('coDefault').value = String(r.isDefault == null ? 0 : r.isDefault);
   }
   async function loadCompanies() {
-    var res = await request('/haoyida/company/list');
-    companies = res.data || [];
+    var pair = await Promise.all([request('/haoyida/company/list'), request('/haoyida/company/active')]);
+    companies = pair[0].data || [];
+    var active = pair[1].data || {};
     if (!Array.isArray(companies)) companies = companies ? [companies] : [];
     document.getElementById('coRows').innerHTML = companies.length ? companies.map(function (r) {
       return '<tr><td>' + esc(r.id) + '</td><td>' + esc(r.companyCode) + '</td><td>' + esc(r.companyName) +
@@ -360,8 +369,15 @@
         '</td><td><button type="button" class="secondary" data-co-id="' + esc(r.id) + '">编辑</button></td></tr>';
     }).join('') : '<tr><td colspan="8">当前租户暂无公司主档</td></tr>';
     var def = companies.filter(function (c) { return Number(c.isDefault) === 1; })[0];
+    var activeSel = document.getElementById('activeCompany');
+    activeSel.innerHTML = companies.map(function (c) {
+      return '<option value="' + esc(c.id) + '">' + esc(c.companyName) +
+        (Number(c.isDefault) === 1 ? '（默认）' : '') + '</option>';
+    }).join('');
+    activeSel.value = active.companyId == null ? '' : String(active.companyId);
     document.getElementById('coNote').textContent = '当前租户 ' + companies.length + ' 家公司' +
-      (def ? '；默认公司：' + def.companyName + '（id=' + def.id + '）' : '；尚未设置默认公司');
+      (def ? '；默认公司：' + def.companyName + '（id=' + def.id + '）' : '；尚未设置默认公司') +
+      '；当前业务公司：' + (active.companyName || '—');
     if (!text('coId') && companies.length) fillCompany(companies[0]);
   }
   async function loadCostPool() {
@@ -529,6 +545,18 @@
       msg('cpMsg', '重算完成：成功 ' + d.succeeded + '/' + d.materialCount +
         (d.errors && d.errors.length ? '；失败 ' + d.errors.length + ' 个' : ''), d.errors && d.errors.length ? 'err' : 'ok');
     } catch (e) { msg('cpMsg', '重算失败：' + e.message, 'err'); }
+  };
+  document.getElementById('activeCompanyBtn').onclick = async function () {
+    try {
+      var companyId = num('activeCompany');
+      var res = await request('/haoyida/company/select', {method: 'POST', body: {companyId: companyId}});
+      var selected = res.data || {};
+      document.getElementById('activeCompanyMsg').textContent =
+        '当前业务公司：' + (selected.companyName || companyId) + '（只影响后续新单据归属，历史单据不迁移）';
+      await loadCompanies();
+    } catch (e) {
+      document.getElementById('activeCompanyMsg').textContent = '切换失败：' + e.message;
+    }
   };
   initTabs();
   window.addEventListener('DOMContentLoaded', refresh);

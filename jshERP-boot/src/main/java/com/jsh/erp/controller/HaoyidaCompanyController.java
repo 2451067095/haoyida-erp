@@ -17,8 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Multi-company master-data foundation (company list/save only).
- * It does not yet assign documents to a company or change shared stock calculations.
+ * Multi-company master data and current-company session selection.
+ * It does not change shared stock calculations.
  */
 @RestController
 @RequestMapping("/haoyida/company")
@@ -37,6 +37,12 @@ public class HaoyidaCompanyController {
         return result(200, "OK", companyService.list(user.getTenantId()));
     }
 
+    @GetMapping("/active")
+    public Map<String, Object> active(HttpServletRequest request) throws Exception {
+        User user = requireTenantUser();
+        return result(200, "OK", companyService.activeCompanyInfo(user.getTenantId(), request));
+    }
+
     @PostMapping("/save")
     public Map<String, Object> save(@RequestBody JSONObject body, HttpServletRequest request) throws Exception {
         User user = requireTenantUser();
@@ -51,6 +57,23 @@ public class HaoyidaCompanyController {
             logService.insertLogWithUserId(user.getId(), user.getTenantId(), "公司主档",
                     "保存公司主档：" + body.getString("companyCode") + "/" + body.getString("companyName"), request);
             return result(200, "OK", saved);
+        } catch (IllegalArgumentException e) {
+            return result(400, e.getMessage(), null);
+        }
+    }
+
+    @PostMapping("/select")
+    public Map<String, Object> select(@RequestBody JSONObject body, HttpServletRequest request) throws Exception {
+        User user = requireTenantUser();
+        if (!isTenantAdmin(user)) {
+            return result(403, "仅租户管理员可切换当前公司", null);
+        }
+        try {
+            Long companyId = body.getLong("companyId");
+            Map<String, Object> selected = companyService.selectCompany(user.getTenantId(), request, companyId);
+            logService.insertLogWithUserId(user.getId(), user.getTenantId(), "公司主档",
+                    "切换当前公司为id=" + companyId + "（会话级，仅影响后续新单据归属）", request);
+            return result(200, "OK", selected);
         } catch (IllegalArgumentException e) {
             return result(400, e.getMessage(), null);
         }

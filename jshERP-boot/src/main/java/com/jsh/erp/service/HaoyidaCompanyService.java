@@ -8,18 +8,21 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Multi-company foundation, phase one: company master only.
- * No document is assigned to a company and the shared warehouse/stock pool is
- * deliberately untouched (tenant_id + depot_id + material_id stays shared).
+ * Multi-company foundation: company master, document attribution and per-session
+ * active-company selection. The shared warehouse/stock pool stays untouched
+ * (tenant_id + depot_id + material_id remains shared).
  */
 @Service
 public class HaoyidaCompanyService {
 
     @Resource
     private JdbcTemplate jdbcTemplate;
+    @Resource
+    private RedisService redisService;
 
     public List<Map<String, Object>> list(Long tenantId) {
         return jdbcTemplate.queryForList(
@@ -48,7 +51,7 @@ public class HaoyidaCompanyService {
     public Long resolveCompanyId(Long tenantId, HttpServletRequest request) {
         String header = request == null ? null : request.getHeader("X-Haoyida-Company-Id");
         if (header == null || header.trim().isEmpty()) {
-            return defaultCompanyId(tenantId);
+            return activeCompanyId(tenantId, request);
         }
         Long companyId;
         try {
@@ -63,6 +66,60 @@ public class HaoyidaCompanyService {
             throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
         }
         return companyId;
+    }
+
+    /**
+     * Current-company context: optional X-Haoyida-Company-Id header wins, then a
+     * per-session selection stored in the native Redis token hash, then default.
+     */
+    public Long activeCompanyId(Long tenantId, HttpServletRequest request) {
+        if (request != null) {
+            Object selected = redisService.getObjectFromSessionByKey(request, "haoyidaCompanyId");
+            if (selected != null) {
+                try {
+                    Long companyId = Long.valueOf(selected.toString());
+                    if (isEnabledCompany(tenantId, companyId)) {
+                        return companyId;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Stale/malformed selection falls back to the tenant default.
+                }
+            }
+        }
+        return defaultCompanyId(tenantId);
+    }
+
+    public Map<String, Object> activeCompanyInfo(Long tenantId, HttpServletRequest request) {
+        Long companyId = activeCompanyId(tenantId, request);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id AS companyId, company_code AS companyCode, company_name AS companyName, " +
+                        "is_default AS isDefault FROM jsh_haoyida_company WHERE tenant_id=? AND id=?",
+                tenantId, companyId);
+        Map<String, Object> result = rows.isEmpty() ? new LinkedHashMap<>() : new LinkedHashMap<>(rows.get(0));
+        result.put("companyId", companyId);
+        return result;
+    }
+
+    public Map<String, Object> selectCompany(Long tenantId, HttpServletRequest request, Long companyId) {
+        if (companyId == null) {
+            throw new IllegalArgumentException("companyId 不能为空");
+        }
+        if (!isEnabledCompany(tenantId, companyId)) {
+            throw new IllegalArgumentException("公司不存在、已停用或不属于当前租户");
+        }
+        String token = request == null ? null : request.getHeader("X-Access-Token");
+        if (token == null || token.trim().isEmpty()) {
+            throw new IllegalArgumentException("缺少登录会话，无法切换公司");
+        }
+        redisService.storageObjectBySession(token.trim(), "haoyidaCompanyId", companyId);
+        return activeCompanyInfo(tenantId, request);
+    }
+
+    private boolean isEnabledCompany(Long tenantId, Long companyId) {
+        Number count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM jsh_haoyida_company WHERE tenant_id=? AND id=? AND enabled=1",
+                Number.class, tenantId, companyId);
+        return count != null && count.intValue() > 0;
     }
 
     public void assignDocumentCompany(Long tenantId, Long headId, HttpServletRequest request) {
