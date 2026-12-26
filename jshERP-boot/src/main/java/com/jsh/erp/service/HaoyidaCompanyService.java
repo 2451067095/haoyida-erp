@@ -1,5 +1,6 @@
 package com.jsh.erp.service;
 
+import com.jsh.erp.exception.BusinessRunTimeException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,9 @@ public class HaoyidaCompanyService {
         if (header == null || header.trim().isEmpty()) {
             return activeCompanyId(tenantId, request);
         }
+        if (!isTenantAdminSession(tenantId, request)) {
+            throw new BusinessRunTimeException(403, "仅租户管理员可显式指定公司");
+        }
         Long companyId;
         try {
             companyId = Long.valueOf(header.trim());
@@ -76,6 +80,11 @@ public class HaoyidaCompanyService {
         if (request != null) {
             Object selected = redisService.getObjectFromSessionByKey(request, "haoyidaCompanyId");
             if (selected != null) {
+                if (!isTenantAdminSession(tenantId, request)) {
+                    selected = null;
+                }
+            }
+            if (selected != null) {
                 try {
                     Long companyId = Long.valueOf(selected.toString());
                     if (isEnabledCompany(tenantId, companyId)) {
@@ -87,6 +96,27 @@ public class HaoyidaCompanyService {
             }
         }
         return defaultCompanyId(tenantId);
+    }
+
+    /**
+     * Only the tenant owner (user.id == user.tenantId) may use a request-header
+     * company override or have a session-level company selection honored, until a
+     * proper company-membership model exists.
+     */
+    private boolean isTenantAdminSession(Long tenantId, HttpServletRequest request) {
+        if (request == null) return false;
+        Object userIdObj = redisService.getObjectFromSessionByKey(request, "userId");
+        if (userIdObj == null) return false;
+        try {
+            long userId = Long.parseLong(userIdObj.toString());
+            if (tenantId == null || userId != tenantId.longValue()) return false;
+            List<Long> ids = jdbcTemplate.query(
+                    "SELECT id FROM jsh_user WHERE id=? AND tenant_id=? AND status=0 AND IFNULL(delete_flag,'0')<>'1'",
+                    new Object[]{userId, tenantId}, (rs, rowNum) -> rs.getLong(1));
+            return !ids.isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public Map<String, Object> activeCompanyInfo(Long tenantId, HttpServletRequest request) {

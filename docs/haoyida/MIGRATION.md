@@ -349,3 +349,7 @@ HTTPS、生产域名、权限矩阵、安全扫描、全量并发/压力、MySQL
   `managementResultAfterOperatingExpense`（贡献-公司期间费用），包含无销售的费用公司。
   实测默认全部1119-1700=-581；onlyAudited478-1700=-1222；客户分组不变。
   Playwright界面显示；截图16；Maven9+smoke通过。详见[公司经营结果-v0.1.md](公司经营结果-v0.1.md)。
+- 公司覆盖权限收紧：非管理员显式`X-Haoyida-Company-Id`→403“仅租户管理员可显式指定公司”；
+  Redis公司选择仅管理员生效。test123无头price list200/带头403/company select403；
+  jsh哈希未变，test123恢复status2/原MD5，smoke通过。仍无公司成员授权。
+  详见[公司覆盖权限-20261226.md](公司覆盖权限-20261226.md)。
