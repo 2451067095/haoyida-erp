@@ -258,6 +258,16 @@ public class HaoyidaOrderProfitService {
             }
             return result;
         }
+        if ("company".equals(groupBy)) {
+            Map<String, Object> result = summaryByCompany(tenantId, beginDate, endDate, onlyAudited);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("rows");
+            for (Map<String, Object> row : rows) {
+                row.put("groupKey", row.get("companyId"));
+                row.put("groupName", row.get("companyName"));
+            }
+            return result;
+        }
         if (tenantId == null) {
             throw new IllegalArgumentException("仅租户账号可用");
         }
@@ -276,7 +286,7 @@ public class HaoyidaOrderProfitService {
             keyExpr = "DATE_FORMAT(h.oper_time,'%Y-%m')";
             scope = "月份";
         } else {
-            throw new IllegalArgumentException("groupBy 只能是 customer/salesman/month");
+            throw new IllegalArgumentException("groupBy 只能是 customer/salesman/month/company");
         }
         String sql = "SELECT " + keyExpr + " AS groupKey, " + keyExpr + " AS groupName, " +
                 "COUNT(DISTINCT h.id) AS salesOutCount, " +
